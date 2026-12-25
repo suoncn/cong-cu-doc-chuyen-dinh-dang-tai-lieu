@@ -1,0 +1,39 @@
+{
+  "name": "cong-cu-doc-chuyen-dinh-dang-tai-lieu",
+  "version": "1.0.0",
+  "description": "Công cụ đọc, chuyển định dạng tài liệu: chạy hoàn toàn trong trình duyệt, ưu tiên văn bản tiếng Việt.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "chuan-bi-tai-nguyen": "scripts/chuan-bi-tai-nguyen.mjs"
+  },
+  "files": [
+    "src",
+    "scripts",
+    "du-lieu",
+    "README.md",
+    "LICENSE",
+    "GIAY-PHEP-BEN-THU-BA.md"
+  ],
+  "scripts": {
+    "tai-nguyen": "node scripts/chuan-bi-tai-nguyen.mjs thu/public/cong-cu",
+    "dev": "npm run tai-nguyen && vite thu",
+    "test": "node --test test/*.test.js",
+    "test:trinh-duyet": "npm run tai-nguyen && node test/trinh-duyet.mjs"
+  },
+  "dependencies": {
+    "@bentopdf/libreoffice-wasm": "2.3.1",
+    "@tesseract.js-data/vie": "1.0.0",
+    "docx": "9.5.1",
+    "pdfjs-dist": "6.5.438",
+    "tesseract.js": "7.0.0"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "vite": "^7.0.0"
+  }
+}

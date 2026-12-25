@@ -1,0 +1,123 @@
+# Từ bổ sung để soát dấu, mỗi dòng một cụm, viết đúng dấu.
+# Thấy máy hay đọc nhầm cụm nào thì thêm cụm đúng vào đây rồi đẩy lên GitHub.
+ghi sổ
+vào sổ
+sổ đỏ
+sổ hồng
+sổ hộ khẩu
+mượn phòng họp
+phòng họp
+cuộc họp
+tổng kết
+tổng cộng
+kiểm tra
+kiểm kê
+kiểm soát
+toàn thể
+thủ quỹ
+kế toán trưởng
+căn cước công dân
+giấy chứng nhận
+quyền sử dụng đất
+hợp đồng lao động
+hợp đồng thuê
+đơn đề nghị
+giấy đề nghị
+người đề nghị
+thời hạn
+số tiền
+số lượng
+số điện thoại
+bằng chữ
+đại diện
+ủy quyền
+uỷ quyền
+ủy ban nhân dân
+hộ khẩu thường trú
+nơi thường trú
+ngày cấp
+nơi cấp
+bên thuê
+bên cho thuê
+quyết toán
+nghỉ tết
+nghỉ phép
+# Họ và tên đệm hay gặp
+nguyễn thị
+nguyễn văn
+trần thị
+trần văn
+lê thị
+lê văn
+phạm thị
+phạm văn
+hoàng thị
+hoàng văn
+huỳnh thị
+huỳnh văn
+phan thị
+phan văn
+vũ thị
+vũ văn
+võ thị
+võ văn
+đặng thị
+đặng văn
+bùi thị
+bùi văn
+đỗ thị
+đỗ văn
+hồ thị
+hồ văn
+ngô thị
+ngô văn
+dương thị
+dương văn
+lý thị
+lý văn
+đinh thị
+đinh văn
+đoàn thị
+đoàn văn
+trương thị
+trương văn
+mai thị
+mai văn
+trịnh thị
+trịnh văn
+đào thị
+đào văn
+cao thị
+cao văn
+tạ thị
+tạ văn
+lương thị
+lương văn
+hà thị
+hà văn
+tô thị
+tô văn
+chu thị
+chu văn
+vương thị
+vương văn
+thái thị
+thái văn
+quách thị
+quách văn
+lưu thị
+lưu văn
+phùng thị
+phùng văn
+tống thị
+tống văn
+triệu thị
+triệu văn
+ánh dương
+thị hằng
+thị hương
+thị hạnh
+thị hiền
+thị thủy
+thị thảo
+thị hoa

@@ -1,0 +1,21 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><title>Thử công cụ</title>
+<h1>Thử công cụ</h1><p>Chọn file Word, PDF hoặc ảnh. Kết quả tải về ngay.</p>
+<input id="tep" type="file" accept=".doc,.docx,.pdf,image/*"><pre id="nk"></pre>
+<script type="module">
+import * as CC from '../src/index.js';
+window.CC = CC;
+const nk = (s) => (document.querySelector('#nk').textContent += s + '\n');
+const luu = (b, ten) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = ten; a.click(); };
+document.querySelector('#tep').onchange = async (e) => {
+  const f = e.target.files[0];
+  const ten = f.name.replace(/\.[^.]+$/, '');
+  const t0 = performance.now();
+  const docTrangAnh = async (cs) => { const kq = []; for (const c of cs) { const k = await CC.docAnh(await c()); kq.push(k); nk(k.tu.map((t) => (t.nghi ? `[${t.t}${Math.round(t.tin)}|${t.goiY.join('|')}]` : t.t) + (t.xuong ? '\n' : ' ')).join('')); } return CC.chuSangWord(kq); };
+  try {
+    if (/\.docx?$/i.test(f.name)) luu(await CC.wordSangPdf(f, {}), ten + '.pdf');
+    else if (/\.pdf$/i.test(f.name)) { const r = await CC.pdfSangWord(f); luu(r.tep ?? (await docTrangAnh(Array.from({ length: r.soTrang }, (_, i) => () => r.layTrang(i)))), ten + '.docx'); }
+    else luu(await docTrangAnh([async () => CC.catGiay(await CC.moAnh(f))]), ten + '.docx');
+    nk(`Xong sau ${Math.round(performance.now() - t0)} ms`);
+  } catch (x) { nk('Lỗi: ' + x.message + ' / ' + (x.cause?.message || '')); }
+};
+</script></html>
