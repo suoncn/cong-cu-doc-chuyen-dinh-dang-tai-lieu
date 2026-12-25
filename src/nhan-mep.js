@@ -2,6 +2,7 @@
 import { mo, net, taoCanvas } from './anh.js';
 import { timGay } from './gay-sach.js';
 import { chieu, maTran } from './hinh-hoc.js';
+import { nghiengChu } from './nghieng.js';
 
 /** Cạnh dài của ảnh thu nhỏ dùng để dò mép. */
 export const CO_DO = 320;
@@ -15,9 +16,16 @@ const CO_GAY = 0.45;
  *   goc theo thứ tự trên trái, trên phải, dưới phải, dưới trái, toạ độ 0..1; diem 0..1 là độ chắc chắn
  */
 export function timMep(xam, w, h) {
-  const khung = [{ x: 0, y: 0 }, { x: w - 1, y: 0 }, { x: w - 1, y: h - 1 }, { x: 0, y: h - 1 }];
-  const xet = (p) => {
-    const g = timGay(xam, w, h, p);
+  // Chữ nghiêng nhiều thì tìm gáy trong khung xoay theo chữ, vì gáy cũng nghiêng theo.
+  const ng = nghiengChu(xam, w, h);
+  const g = ng.ro > 4 && Math.abs(ng.do) > 5 ? (ng.do * Math.PI) / 180 : 0;
+  const [c, s] = [Math.cos(g), Math.sin(g)];
+  const khung = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+    const [x, y] = [(a * (w - 1)) / 2, (b * (h - 1)) / 2];
+    return { x: w / 2 + x * c - y * s, y: h / 2 + x * s + y * c };
+  });
+  const xet = (p, tc) => {
+    const g = timGay(xam, w, h, p, tc);
     if (g.ro < CO_GAY) return null;
     const m = maTran(p);
     const lay = (dx) => [chieu(m, g.tren + dx, 0), chieu(m, g.duoi + dx, 1)];
@@ -31,14 +39,34 @@ export function timMep(xam, w, h) {
     return { phai, a: A, b: B, r: A * c.x + B * c.y, gay: 1 };
   };
   const doc = (m) => m.goc.map((p) => ({ x: p.x * w, y: p.y * h }));
-  let gay = xet(khung);
-  let m = doMep(xam, w, h, gay);
-  if (!gay && m && (gay = xet(doc(m)))) m = doMep(xam, w, h, gay) || m;
-  if (m) m.gay = !!gay;
+  const vach = []; // các đường ngăn trang này với trang bên
+  let m = doMep(xam, w, h, vach);
+  const them = (v) => {
+    if (!v || vach.some((k) => k.phai === v.phai)) return false;
+    if (m) {
+      // Vạch nằm sát mép đã tìm thì chỉ là bóng ở mép giấy: không cần cắt thêm.
+      const q = doc(m);
+      const [t, d] = v.phai ? [q[0], q[3]] : [q[1], q[2]];
+      if (Math.abs(v.a * t.x + v.b * t.y - v.r) + Math.abs(v.a * d.x + v.b * d.y - v.r) < 0.07 * w) return false;
+    }
+    const moi = doMep(xam, w, h, [...vach, v]);
+    if (!moi) return false;
+    vach.push(v);
+    m = moi;
+    return true;
+  };
+  them(xet(khung)) || (m && them(xet(doc(m))));
+  // Không có vệt tối: hai trang có thể chỉ khác nhau về độ sáng. Có thể còn ở cả hai bên.
+  for (let lan = 0; lan < 2 && m && vach.length < 2; lan++) {
+    const q = doc(m);
+    const trong = (x, y) => q.every((a, k) => (q[(k + 1) % 4].x - a.x) * (y - a.y) - (q[(k + 1) % 4].y - a.y) * (x - a.x) > 0);
+    if (!them(xet(khung, { bac: true, trong }))) break;
+  }
+  if (m) m.gay = vach.length > 0;
   return m;
 }
 
-function doMep(xam, w, h, gay) {
+function doMep(xam, w, h, vach) {
   const m = mo(mo(xam, w, h, 1), w, h, 1);
   const n = w * h;
   const gx = new Float32Array(n);
@@ -116,8 +144,8 @@ function doMep(xam, w, h, gay) {
   phia[2].push({ a: -1, b: 0, r: -(w - 2), khung: 1 });
   phia[3].push({ a: 0, b: -1, r: -(h - 2), khung: 1 });
 
-  if (gay) phia[gay.phai ? 0 : 2] = [gay];
-  const ngoaiGay = (x, y) => gay && gay.a * x + gay.b * y < gay.r - 1; // nằm bên trang kia
+  for (const v of vach) phia[v.phai ? 0 : 2] = [v];
+  const ngoaiGay = (x, y) => vach.some((v) => v.a * x + v.b * y < v.r - 1); // nằm bên trang kia
 
   const giao = (p, q) => {
     const d = p.a * q.b - q.a * p.b;

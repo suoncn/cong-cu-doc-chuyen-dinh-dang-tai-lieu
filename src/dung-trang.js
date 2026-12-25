@@ -168,7 +168,7 @@ function noiChu(cacCum) {
       } else t = t.replace(/^\s+/, '');
       const giong = cuoi && !!cuoi.dam === !!c.dam && !!cuoi.ng === !!c.ng && !!cuoi.gach === !!c.gach && Math.abs(cuoi.co - c.co) < 0.6 && cuoi.font === c.font && cuoi.mau === c.mau;
       if (giong || (cuoi && !t.trim())) cuoi.t += t;
-      else chay.push({ t, dam: !!c.dam, ng: !!c.ng, gach: !!c.gach, co: c.co, font: c.font, mau: c.mau });
+      else chay.push({ t, dam: !!c.dam, ng: !!c.ng, gach: !!c.gach, co: c.co, font: c.font, mau: c.mau, gian: c.gian });
       truoc = { x1: c.x1, y0: s.y };
     }
   }
@@ -213,7 +213,10 @@ export function gomDoan(dong, L, R, dinh = null, { trongO = false } = {}) {
     const co = Math.max(a.co, b.co);
     const k = (b.y - a.y) / co;
     const giuaCa = laGiua(a) && laGiua(b);
-    const cho = giuaCa ? 2 * Math.min(R - a.x1, a.x0 - L) : (trongO ? Math.min(R, Math.max(mepPhai, R - 6)) : Math.max(mepPhai, R - 0.03 * W)) - a.x1;
+    // Trang chụp có thể còn hơi xiên: mép phải lấy theo các dòng lân cận.
+    const mepGan = Math.max(...dong.slice(Math.max(0, i - 5), i + 5).map((d) => d.x1));
+    const mepXet = mepPhai - mepGan < 0.05 * W ? mepGan : mepPhai;
+    const cho = giuaCa ? 2 * Math.min(R - a.x1, a.x0 - L) : (trongO ? Math.min(R, Math.max(mepPhai, R - 6)) : mepXet) - a.x1;
     const vua = rongTuDau(b) + 0.3 * co < cho - 0.25 * co; // chữ đầu dòng sau vẫn vừa dòng trước: đã xuống dòng thật
     const tach =
       k > thuong * 1.2 + 0.05 ||
@@ -413,6 +416,59 @@ function dongNoi(ds) {
   return ra;
 }
 
+// ---------------------------------------------------------------- hình vẽ, tranh ảnh
+
+/**
+ * Xếp từng hình vào chỗ: hình có chữ chạy bên cạnh thì chữ bao quanh, hình đứng riêng thì thành một khối.
+ * Những dòng bị hình đẩy vào được trả về mép cột (sửa thẳng trên dong), để nối thành đoạn liền như trong sách:
+ * lúc mở bằng Word, chính cái hình sẽ lại đẩy chữ vào.
+ */
+function xepHinh(hinh, dong, L, R) {
+  const cum = () => dong.flat();
+  return [...hinh]
+    .sort((a, b) => a.y0 - b.y0)
+    .map((h) => {
+      const co = giua(cum().map((s) => s.co)) || 12;
+      // Chú thích: chữ ngắn nằm ngay dưới hình, gọn trong bề ngang của hình.
+      const duoiHinh = cum().filter((s) => {
+        const g = (s.x0 + s.x1) / 2;
+        return s.tren > h.y1 - 0.6 * co && s.tren < h.y1 + 1.9 * co && g > h.x0 - co && g < h.x1 + co && s.x1 - s.x0 < Math.max(1.5 * (h.x1 - h.x0), 7 * co);
+      });
+      const canh = (s) => s.duoi > h.y0 + 0.2 * co && s.tren < h.y1 - 0.2 * co;
+      const benPhai = cum().filter((s) => canh(s) && s.x0 > h.x1 - co);
+      const benTrai = cum().filter((s) => canh(s) && s.x1 < h.x0 + co);
+      const ben = benPhai.length > benTrai.length ? 'trai' : benTrai.length ? 'phai' : null;
+      const chuThich = duoiHinh.filter((s) => ben || /^\W*(h|hình|ảnh|hinh|fig|sơ đồ|biểu|tranh|bản đồ)\b/iu.test(chuoi(s)) || s.x1 - s.x0 < 0.9 * (h.x1 - h.x0));
+      if (chuThich.length) for (const d of dong) for (let i = d.length - 1; i >= 0; i--) if (chuThich.includes(d[i])) d.splice(i, 1);
+      let yBao = h.y0; // chữ bắt đầu bao quanh từ đây
+      const y1 = Math.max(h.y1, ...chuThich.map((s) => s.duoi));
+      if (ben) {
+        const canhHinh = (s) => (ben === 'trai' ? s.x0 > h.x1 - co : s.x1 < h.x0 + co);
+        const ke = cum().filter((s) => s.duoi > h.y0 + 0.2 * co && s.tren < y1 - 0.1 * co && canhHinh(s));
+        const mepKe = ben === 'trai' ? Math.min(...ke.map((s) => s.x0)) : Math.max(...ke.map((s) => s.x1));
+        // Dòng sát trên, sát dưới hình cũng thụt theo thì thuộc phần bao quanh.
+        for (let them = true; them; ) {
+          them = false;
+          const [a, b] = [Math.min(...ke.map((s) => s.y)), Math.max(...ke.map((s) => s.y))];
+          for (const s of cum())
+            if (!ke.includes(s) && canhHinh(s) && ((s.y < a && a - s.y < 2 * co) || (s.y > b && s.y - b < 2 * co)) && (ben === 'trai' ? s.x0 > mepKe - co && s.x0 < mepKe + 4 * co : s.x1 < mepKe + co && s.x1 > mepKe - 3 * co)) ke.push(s), (them = true);
+        }
+        yBao = Math.min(h.y0, ...ke.map((s) => s.tren));
+        if (ben === 'trai') {
+          const mep = Math.min(...ke.map((s) => s.x0));
+          for (const s of ke) s.x0 = L + (s.x0 - mep);
+        } else {
+          const mep = Math.max(...ke.map((s) => s.x1));
+          const phai = Math.max(...cum().filter((s) => !ke.includes(s)).map((s) => s.x1), mep);
+          for (const s of ke) s.x1 = phai + (s.x1 - mep);
+        }
+      }
+      const g = (h.x0 + h.x1) / 2;
+      const can = Math.abs(g - (L + R) / 2) < 0.08 * (R - L) ? 'giua' : g < (L + R) / 2 ? 'trai' : 'phai';
+      return { loai: 'hinh', quanh: ben, can, mep: ben === 'trai' ? L : ben === 'phai' ? R : null, x: h.x0, y: h.y0, w: h.x1 - h.x0, h: h.y1 - h.y0, kieu: h.kieu, byte: h.byte, y0: yBao, y1, hoTren: h.y0 - yBao, chuThich: chuThich.sort((a, b) => a.y - b.y).map((s) => ({ chu: noiChu([s]), co: s.co })) };
+    });
+}
+
 // ---------------------------------------------------------------- cả trang
 
 /**
@@ -444,11 +500,14 @@ export function dungTrang(trang, le = timLe([trang])) {
   // Đường kẻ ngắn ngay dưới chữ là gạch chân.
   for (const h of trang.ngang) {
     if (bang.some((b) => h.y > b.y0 - 3 && h.y < b.y1 + 3 && h.x1 > b.x0 && h.x0 < b.x1)) continue;
-    for (const c of ngoai) if (h.y - c.y > -0.5 && h.y - c.y < 0.28 * c.co && h.x0 < c.x0 + 2 && h.x1 > c.x1 - 2) c.gach = true;
+    for (const c of ngoai) if (h.y - c.y > 0.05 * c.co && h.y - c.y < 0.42 * c.co && Math.min(h.x1, c.x1) - Math.max(h.x0, c.x0) > 0.7 * (c.x1 - c.x0)) c.gach = true;
   }
 
-  const dong = gomDong(ngoai);
+  let dong = gomDong(ngoai);
+  const hinh = xepHinh(trang.hinh || [], dong, L, R);
+  dong = dong.filter((d) => d.length);
   const khoi = [];
+  const noi = []; // hình có chữ bao quanh
   let day = null; // chân của dòng chữ hoặc mép dưới của khối trước
   let cho = [];
   const xa = () => {
@@ -459,10 +518,21 @@ export function dungTrang(trang, le = timLe([trang])) {
     cho = [];
   };
   let kb = 0;
+  const dat = [...bang, ...hinh].sort((a, b) => a.y0 - b.y0); // bảng và hình, theo thứ tự từ trên xuống
   const datBang = (toi) => {
-    while (kb < bang.length && bang[kb].y0 < toi) {
+    while (kb < dat.length && dat[kb].y0 < toi) {
+      const b = dat[kb++];
+      if (b.loai === 'hinh' && b.quanh) {
+        // Hình có chữ bao quanh không cắt đứt đoạn văn: gắn vào đoạn đang chạy ở độ cao đó.
+        noi.push(b);
+        continue;
+      }
       xa();
-      const b = bang[kb++];
+      if (b.loai === 'hinh') {
+        khoi.push({ ...b, truoc: Math.max(0, b.y0 - (day ?? b.y0)) });
+        day = b.y1;
+        continue;
+      }
       const hang = Array.from({ length: b.ys.length - 1 }, (_, r) => ({
         cao: b.ys[r + 1] - b.ys[r],
         o: b.o.filter((o) => o.r === r).map((o) => ({ gopCot: o.gopCot, gopHang: o.gopHang, cot: o.c, ...canO(o) })),
@@ -473,9 +543,17 @@ export function dungTrang(trang, le = timLe([trang])) {
   };
   for (let i = 0; i < dong.length; ) {
     datBang(dong[i][0].tren + 2);
-    const gioiHan = kb < bang.length ? bang[kb].y0 : Infinity;
+    const gioiHan = dat.slice(kb).find((b) => !b.quanh)?.y0 ?? Infinity;
     const phan = dong.slice(i).filter((d) => d[0].tren < gioiHan);
-    const c = thuChiaCot(phan, 0);
+    let c = thuChiaCot(phan, 0);
+    // Một dòng của đoạn văn bị hở ở giữa (chữ mờ đọc sót) thì vẫn là dòng văn, không phải hai cột.
+    const truocNo = cho[cho.length - 1];
+    if (c && c.n === 1 && c.cot.length === 2 && truocNo) {
+      const [d, sau] = [dong[i], dong[i + 1]];
+      const [x0, x1] = [d[0].x0, d[d.length - 1].x1];
+      const deu = (k) => k && Math.abs(k.x0 - x0) < 1.5 * k.co && Math.abs(k.x1 - x1) < 2 * k.co;
+      if (d[0].y - truocNo.y < 2 * truocNo.co && c.cot[1][0] - c.cot[0][1] < 6 * d[0].co && (deu(truocNo) || (sau?.length === 1 && deu(sau[0])))) c = null;
+    }
     if (c) {
       if (c.n === 1 && c.cum.length === c.cot.length) {
         // một dòng lẻ có khoảng cách xa: giữ là đoạn văn, dùng dấu tab
@@ -500,6 +578,13 @@ export function dungTrang(trang, le = timLe([trang])) {
   }
   xa();
   datBang(Infinity);
+  for (const b of noi) {
+    let i = khoi.findIndex((k) => k.loai === 'doan' && k.y1 > b.y0 + 2);
+    if (i < 0) i = khoi.length - 1;
+    // neo theo đoạn văn, để chữ dài ngắn hơn bản gốc thì hình vẫn đi cùng đoạn của nó
+    b.lech = i >= 0 ? b.y0 - khoi[i].y0 : 0;
+    khoi.splice(Math.max(0, i), 0, b);
+  }
   return { khoi };
 }
 
@@ -515,21 +600,33 @@ function canO(o) {
   return { doan, doc: giuaO ? 'center' : 'top' };
 }
 
+const laSo = (d) => /^[-–\s]*\d{1,4}[-–\s]*$/.test(d.flatMap((s) => s.chu).map((c) => c.t).join(' '));
+
 /**
  * Tách đầu trang, chân trang: dòng lặp lại ở cùng chỗ trên nhiều trang, hoặc số trang đứng một mình.
  * Sửa thẳng trang.chu. Trả về chữ của đầu trang và chân trang (đã thay số trang bằng {trang}).
  */
 export function tachDauChan(cacTrang) {
-  const ra = { dau: null, chan: null };
+  // Sách chụp từ giữa quyển: trang đầu tiên có thể mang số 189. Số in trên các trang phải tăng đều mới tin.
+  const lechs = cacTrang.flatMap((t, i) =>
+    gomDong(t.chu)
+      .filter((d) => d[0].y < 0.075 * t.cao || d[0].y > 0.88 * t.cao)
+      .map((d) => /^[-–\s]*(\d{1,4})[-–\s]*$/.exec(d.flatMap((s) => s.chu).map((c) => c.t).join(' ')))
+      .filter(Boolean)
+      .map((m) => +m[1] - i),
+  );
+  const lech = lechs.length && lechs.every((v) => v === lechs[0]) && lechs[0] > 0 ? lechs[0] : 1;
+  const ra = { dau: null, chan: null, batDau: lech };
   for (const ben of ['dau', 'chan']) {
     const dem = new Map();
     const ung = cacTrang.map((t, i) => {
-      const ds = gomDong(t.chu).filter((d) => (ben === 'dau' ? d[0].y < 0.075 * t.cao : d[0].y > 0.915 * t.cao));
+      const ds = gomDong(t.chu).filter((d) => (ben === 'dau' ? d[0].y < 0.075 * t.cao : d[0].y > 0.915 * t.cao || (d[0].y > 0.85 * t.cao && laSo(d))));
       return ds.map((d) => {
         const chu = d.flatMap((s) => s.chu);
         const s = chu.map((c) => c.t.trim()).filter(Boolean).join(' ');
-        const so = s.replace(/\d+/g, (n) => (+n === i + 1 ? '{trang}' : n));
-        const mot = /^[-–\s]*(trang\s*)?\d{1,4}(\s*\/\s*\d+)?[-–\s]*$/iu.test(s);
+        const so = s.replace(/\d+/g, (n) => (+n === i + lech ? '{trang}' : n));
+        // Số trang tăng đều thì để Word tự đánh số; chụp lẻ tẻ (189 rồi 175) thì giữ nguyên số in.
+        const mot = /^[-–\s]*(trang\s*)?\d{1,4}(\s*\/\s*\d+)?[-–\s]*$/iu.test(s) && +/\d+/.exec(s)[0] === i + lech;
         // cùng một dòng có thể lặp y nguyên, hoặc chỉ khác số trang
         const khoa = [...new Set([mot ? s.replace(/\d+/, '{trang}') : so, s])];
         const e = { chu, khoa, mot, x0: d[0].x0, x1: d[d.length - 1].x1, co: d[0].co, rong: t.rong };

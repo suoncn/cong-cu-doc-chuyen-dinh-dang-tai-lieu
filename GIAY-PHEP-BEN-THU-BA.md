@@ -9,6 +9,7 @@ Mã trong `src/` và `scripts/` dùng giấy phép MIT (xem `LICENSE`). Các ph�
 | pdf.js (`pdfjs-dist`) | đọc PDF | Apache-2.0 | https://github.com/mozilla/pdf.js |
 | Tesseract.js và Tesseract | đọc chữ trong ảnh | Apache-2.0 | https://github.com/naptha/tesseract.js |
 | Dữ liệu tiếng Việt `@tesseract.js-data/vie` (tessdata_best) | đọc chữ tiếng Việt | Apache-2.0 | https://github.com/tesseract-ocr/tessdata_best |
+| `du-lieu/chu-viet-2.traineddata.gz` (tessdata_best, script/Vietnamese, đã đổi sang số nguyên) | đọc chữ tiếng Việt, lượt đối chiếu | Apache-2.0 | https://github.com/tesseract-ocr/tessdata_best |
 | docx | ghi tệp Word | MIT | https://github.com/dolanmiu/docx |
 | `du-lieu/tu-ghep.txt` (Viet74K, Hồ Ngọc Đức) | soát dấu tiếng Việt | GPL-2.0 | https://github.com/duyet/vietnamese-wordlist |
 

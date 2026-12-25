@@ -44,13 +44,13 @@ function moBangThe(blob) {
  * Canvas -> tệp JPEG. Không dùng canvas.toBlob: Chrome chỉ nén khi trang rảnh,
  * nên lúc camera đang mở có thể phải chờ tới 7 giây. toDataURL nén ngay, chừng 30-50 ms.
  */
-export async function sangJpeg(c, chatLuong = 0.9) {
-  const u = c.toDataURL('image/jpeg', chatLuong);
-  if (!u.startsWith('data:image/jpeg')) throw new LoiCongCu('bo-nho', 'Máy không đủ bộ nhớ để xử lý ảnh này.');
+export async function sangJpeg(c, chatLuong = 0.9, loai = 'image/jpeg') {
+  const u = c.toDataURL(loai, chatLuong);
+  if (!u.startsWith('data:' + loai)) throw new LoiCongCu('bo-nho', 'Máy không đủ bộ nhớ để xử lý ảnh này.');
   const s = atob(u.slice(u.indexOf(',') + 1));
   const b = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
-  return new Blob([b], { type: 'image/jpeg' });
+  return new Blob([b], { type: loai });
 }
 
 /** RGBA -> xám. */

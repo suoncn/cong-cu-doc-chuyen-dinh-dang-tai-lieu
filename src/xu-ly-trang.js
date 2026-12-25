@@ -1,6 +1,6 @@
 // Ảnh chụp thô + bốn góc -> trang giấy phẳng, sạch, rõ chữ. Chỉ dùng mảng số để chạy được trong luồng riêng.
 import { chieu, maTran } from './hinh-hoc.js';
-import { timDoCong, timDongChu, traiNgang } from './lam-phang.js';
+import { timDoCong, timDongChu, timLeXien, traiNgang } from './lam-phang.js';
 import { lamSach } from './lam-sach.js';
 import { tiLeGiay } from './nhan-mep.js';
 
@@ -26,33 +26,43 @@ export function xuLyMang(s, w, h, goc, { toiDa = 3000, xoaVat = true, chiKhiCong
   const cong = timDoCong(chu, wn, hn);
   const trai = cong && traiNgang(cong.d, (0.9 * Math.max(w, h)) / caoTrang, r);
   if (trai) r *= trai.dai;
-  if (chiKhiCong && !cong) return null;
+  // Các dòng đã phẳng, giờ xem lề hai bên có thẳng đứng không
+  const f = trai ? trai.xuoi : (x) => x;
+  const xien = timLeXien(chu.dong.map((l) => l.map((p) => ({ x: f(p.x / wn), y: p.y / hn + (cong ? cong.d(p.x / wn, p.y / hn) : 0) }))), chu.cao / wn);
+  if (chiKhiCong && !cong && !xien) return null;
   let H = Math.max(caoTrang, rongTrang / r);
   let W = H * r;
   const k = Math.min(1, toiDa / Math.max(W, H));
   [W, H] = [Math.max(8, Math.round(W * k)), Math.max(8, Math.round(H * k))];
   const anh = new Uint8ClampedArray(W * H * 4);
   bienHinhLuoi(s, w, h, anh, W, H, (x, y) => {
+    if (xien) x = xien(x, y);
     if (!cong) return chieu(m, x, y);
     const u = trai.nguoc(x);
     let v = y;
     for (let i = 0; i < 4; i++) v = y - cong.d(u, v);
     return chieu(m, u, v);
   });
-  const kq = lamSach(anh, W, H, { xoaVat, chu: khungChu(chu, wn, hn, cong, trai) });
+  const kq = lamSach(anh, W, H, { xoaVat, chu: khungChu(chu, wn, hn, cong, trai, xien) });
   return { data: anh, W, H, cong: cong ? cong.lech : 0, ...kq };
 }
 
 /** Phần trang có dòng chữ, theo bề ngang của trang đã phẳng. */
-function khungChu({ dong, cao }, w, h, cong, trai) {
+function khungChu({ dong, cao }, w, h, cong, trai, xien) {
   if (dong.length < 3) return null;
-  const f = trai ? trai.xuoi : (x) => x;
+  const f0 = trai ? trai.xuoi : (x) => x;
+  const thang = (p) => {
+    // vị trí trên trang cuối cùng: phẳng, rồi thẳng lề
+    const y = p.y / h + (cong ? cong.d(p.x / w, p.y / h) : 0);
+    const x = f0(p.x / w);
+    return { x: xien ? 2 * x - xien(x, y) : x, y: y - (0.4 * cao) / h };
+  };
   const xep = (ds) => ds.sort((a, b) => a - b);
-  const d = xep(dong.map((l) => l[0].x));
-  const c = xep(dong.map((l) => l[l.length - 1].x));
+  const d = xep(dong.map((l) => thang(l[0]).x));
+  const c = xep(dong.map((l) => thang(l[l.length - 1]).x));
   // Vị trí từng chữ trên trang đã phẳng: các bước dọn dẹp không được xoá những chỗ này.
-  const diem = dong.flatMap((l) => l.map((p) => ({ x: f(p.x / w), y: (p.y - 0.4 * cao) / h + (cong ? cong.d(p.x / w, p.y / h) : 0) })));
-  return { diem, trai: f(d[Math.floor(d.length * 0.04)] / w), phai: f(c[Math.floor(c.length * 0.97)] / w), cao: cao / w };
+  const diem = dong.flatMap((l) => l.map(thang));
+  return { diem, trai: d[Math.floor(d.length * 0.04)], phai: c[Math.floor(c.length * 0.97)], cao: cao / w };
 }
 
 /** Ảnh xám cỡ nhỏ của trang đã nắn theo ma trận m. */

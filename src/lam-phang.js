@@ -297,3 +297,46 @@ export function traiNgang(d, xa, tiLe) {
     },
   };
 }
+
+/**
+ * Lề trái và lề phải của khối chữ phải thẳng đứng. Tìm đường thẳng đi qua nhiều đầu dòng (cuối dòng) nhất,
+ * suy ra trang còn xiên bao nhiêu ở mỗi bên.
+ * @param {{x:number,y:number}[][]} dong điểm chữ của từng dòng, toạ độ 0..1 trên trang đã phẳng
+ * @param {number} cao cỡ chữ theo bề ngang trang
+ * @returns {((x:number,y:number)=>number) | null} cho vị trí trên trang đã sửa lề, trả về vị trí ngang trước khi sửa
+ */
+export function timLeXien(dong, cao) {
+  const canh = (ds, dau) => {
+    if (ds.length < 6) return null;
+    let tot = null;
+    for (let i = 0; i < ds.length; i++)
+      for (let j = i + 1; j < ds.length; j++) {
+        const [p, q] = [ds[i], ds[j]];
+        if (Math.abs(q.y - p.y) < 0.12) continue;
+        const b = (q.x - p.x) / (q.y - p.y);
+        if (Math.abs(b) > 0.3) continue;
+        const gan = ds.filter((e) => Math.abs(e.x - p.x - b * (e.y - p.y)) < 0.75 * cao);
+        // Bằng phiếu thì lấy đường nằm ngoài hơn: đầu đoạn thụt vào không phải là lề.
+        const diem = gan.length + 0.5 * (dau * (0.5 - (p.x + b * (0.5 - p.y)))) - 0.6 * Math.abs(b);
+        if (!tot || diem > tot.diem) tot = { diem, gan };
+      }
+    if (!tot) return null;
+    const g = tot.gan;
+    const ys = g.map((e) => e.y);
+    if (g.length < Math.max(5, 0.22 * ds.length) || Math.max(...ys) - Math.min(...ys) < 0.3) return null;
+    const [mx, my] = [g.reduce((s, e) => s + e.x, 0) / g.length, ys.reduce((s, y) => s + y, 0) / g.length];
+    const b = g.reduce((s, e) => s + (e.x - mx) * (e.y - my), 0) / g.reduce((s, e) => s + (e.y - my) ** 2, 0);
+    // Lề thật thì hầu như không dòng nào thò ra ngoài.
+    if (ds.filter((e) => dau * (mx + b * (e.y - my) - e.x) > 1.2 * cao).length > 0.12 * ds.length) return null;
+    return { x: mx + b * (0.5 - my), b };
+  };
+  const dai = dong.filter((l) => l[l.length - 1].x - l[0].x > 0.2);
+  const T = canh(dai.map((l) => l[0]), 1);
+  const P = canh(dai.map((l) => l[l.length - 1]), -1);
+  if (!T && !P) return null;
+  const [bt, bp] = [T?.b ?? 0, P?.b ?? 0];
+  if (Math.max(Math.abs(bt), Math.abs(bp)) < 0.004) return null;
+  const [xt, xp] = [T?.x ?? 0.05, P?.x ?? 0.95];
+  if (xp - xt < 0.25) return null;
+  return (x, y) => x + (bt + (bp - bt) * Math.max(-0.3, Math.min(1.3, (x - xt) / (xp - xt)))) * (y - 0.5);
+}

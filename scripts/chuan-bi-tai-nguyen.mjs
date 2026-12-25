@@ -36,7 +36,7 @@ const tuDien = path.join(day, '..', 'du-lieu');
 
 // Nếu không có gì đổi thì khỏi làm lại.
 const dau = createHash('sha256');
-for (const f of [fileURLToPath(import.meta.url), path.join(tuDien, 'tu-ghep.txt'), path.join(tuDien, 'tu-bo-sung.txt')]) dau.update(fs.readFileSync(f));
+for (const f of [fileURLToPath(import.meta.url), path.join(tuDien, 'tu-ghep.txt'), path.join(tuDien, 'tu-bo-sung.txt'), path.join(tuDien, 'chu-viet-2.traineddata.gz')]) dau.update(fs.readFileSync(f));
 for (const g of [path.dirname(lo), tessCore, tess, vie, pdf]) dau.update(g.split('node_modules').pop() + phienBan(g));
 const dauVet = dau.digest('hex').slice(0, 16);
 const tepDanhSach = path.join(dich, 'danh-sach.json');
@@ -125,6 +125,8 @@ ghiThang('soffice.dieu-khien.js', dieuKhien);
 const vieDir = fs.readdirSync(vie).includes('4.0.0_best_int') ? '4.0.0_best_int' : '4.0.0';
 fs.mkdirSync(path.join(dich, 'doc-chu'));
 fs.copyFileSync(path.join(vie, vieDir, 'vie.traineddata.gz'), path.join(dich, 'doc-chu', 'vie.traineddata.gz'));
+// Bộ thứ hai: script/Vietnamese của tessdata_best, đã đổi sang số nguyên (combine_tessdata -c) cho nhẹ.
+fs.copyFileSync(path.join(tuDien, 'chu-viet-2.traineddata.gz'), path.join(dich, 'doc-chu', 'viet2.traineddata.gz'));
 fs.copyFileSync(path.join(tess, 'dist', 'worker.min.js'), path.join(dich, 'doc-chu', 'worker.min.js'));
 for (const f of fs.readdirSync(tessCore)) if (/-lstm\.wasm\.js$/.test(f)) fs.copyFileSync(path.join(tessCore, f), path.join(dich, 'doc-chu', f));
 

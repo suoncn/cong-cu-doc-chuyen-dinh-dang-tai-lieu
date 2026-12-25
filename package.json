@@ -1,6 +1,6 @@
 {
   "name": "cong-cu-doc-chuyen-dinh-dang-tai-lieu",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Công cụ đọc, chuyển định dạng tài liệu: chạy hoàn toàn trong trình duyệt, ưu tiên văn bản tiếng Việt.",
   "type": "module",
   "license": "MIT",

@@ -110,3 +110,26 @@ export function soatDau(tu, td, nguong = 72) {
   });
   return tu;
 }
+
+/**
+ * Sách in xưa vẽ dấu hỏi trên â, ê, ô trông y như dấu huyền ("đặc điềm", "tồng quát"). Trang nào có vài chỗ
+ * như vậy, tức chữ với dấu hỏi mới ghép được thành từ, thì sửa cả trang. Sửa thẳng trên danh sách.
+ * @returns {number} số chữ đã sửa
+ */
+export function suaKieuCu(tu, td) {
+  const doi = (t) => t.normalize('NFD').replace(/([âêôÂÊÔ]|[aeoAEO]\u0302)\u0300/gu, '$1\u0309').normalize('NFC');
+  const loi = tu.map((x) => chuanThanh(tachLoi(x.t)[1].toLowerCase()));
+  const lien = (i) => i > 0 && i < tu.length && !tu[i - 1].xuong && !tachLoi(tu[i - 1].t)[2] && !tachLoi(tu[i].t)[0];
+  const khop = (i, v) => (lien(i) && (td.cap.has(loi[i - 1] + ' ' + v) || td.cap.has(chuanThanh(doi(loi[i - 1])) + ' ' + v))) || (lien(i + 1) && (td.cap.has(v + ' ' + loi[i + 1]) || td.cap.has(v + ' ' + chuanThanh(doi(loi[i + 1])))));
+  const ds = [];
+  tu.forEach((x, i) => {
+    const moi = doi(x.t);
+    if (moi === x.t) return;
+    const v = chuanThanh(tachLoi(moi)[1].toLowerCase());
+    if (!td.am.has(v)) return;
+    if (!khop(i, loi[i]) && (khop(i, v) || !td.am.has(loi[i]))) ds.push([x, moi]);
+  });
+  if (ds.length < 2) return 0;
+  for (const [x, moi] of ds) Object.assign(x, { goc: x.goc || x.t, t: moi, nghi: false, goiY: [], tuSua: true });
+  return ds.length;
+}

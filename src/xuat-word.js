@@ -27,7 +27,7 @@ export function tenPhong(f = '') {
 export async function xuatWord(cacTrang) {
   const D = await import('docx');
   const {
-    AlignmentType, BorderStyle, Document, Footer, Header, HeightRule, HorizontalPositionRelativeFrom, ImageRun, LineRuleType, Packer,
+    AlignmentType, BorderStyle, Document, Footer, FrameAnchorType, FrameWrap, Header, HeightRule, HorizontalPositionRelativeFrom, ImageRun, LineRuleType, Packer,
     PageNumber, PageOrientation, Paragraph, TabStopType, Table, TableCell, TableLayoutType, TableRow, TextRun, TextWrappingType,
     VerticalAlign, VerticalPositionRelativeFrom, WidthType,
   } = D;
@@ -39,6 +39,7 @@ export async function xuatWord(cacTrang) {
     italics: c.ng || undefined,
     underline: c.gach ? {} : undefined,
     size: Math.max(2, Math.round(c.co * 2)),
+    characterSpacing: c.gian ? Math.round(c.gian * 20) : undefined,
     font: tenPhong(c.font),
     color: c.mau && c.mau !== '#000000' ? c.mau.slice(1) : undefined,
   });
@@ -53,6 +54,30 @@ export async function xuatWord(cacTrang) {
       ...them,
     });
   const trong = (them = {}, dau = []) => new Paragraph({ spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT }, children: [...dau, new TextRun({ text: '', size: 2 })], ...them });
+
+  /** Hình cắt từ trang. Có chữ bao quanh thì đặt trong khung đứng yên trên trang, chú thích nằm cùng khung. */
+  const hinhWord = (k) => {
+    const anh = new ImageRun({ type: k.kieu, data: k.byte, transformation: { width: Math.round(k.w * (96 / 72)), height: Math.round(k.h * (96 / 72)) } });
+    const khung = k.quanh
+      ? {
+          frame: {
+            type: 'absolute',
+            // Khung kéo ra tận lề, để chữ không chui vào khe giữa lề và hình.
+            position: { x: dxa(Math.min(k.x, k.mep)), y: Math.max(1, dxa(k.lech)) },
+            width: dxa(Math.max(k.x + k.w, k.mep) - Math.min(k.x, k.mep)),
+            height: 0,
+            anchor: { horizontal: FrameAnchorType.PAGE, vertical: FrameAnchorType.TEXT },
+            wrap: FrameWrap.AROUND,
+            space: { horizontal: 160, vertical: 0 },
+          },
+        }
+      : {};
+    const giua = { alignment: k.quanh ? AlignmentType.CENTER : CAN[k.can], ...khung };
+    return [
+      new Paragraph({ ...giua, spacing: { before: k.quanh ? dxa(Math.max(0, k.hoTren)) : dxa(Math.min(k.truoc || 0, 200)), after: 0 }, children: [anh] }),
+      ...k.chuThich.map((c) => new Paragraph({ ...giua, spacing: { before: 40, after: 0 }, children: c.chu.map((x) => new TextRun({ text: x.t, ...kieu(x) })) })),
+    ];
+  };
 
   const bangWord = (b, L) => {
     const vien = b.vien ? KE : KHONG;
@@ -86,7 +111,7 @@ export async function xuatWord(cacTrang) {
   };
 
   const trang = cacTrang.map((t) => ({ ...t }));
-  const { dau, chan } = tachDauChan(trang);
+  const { dau, chan, batDau } = tachDauChan(trang);
   const dongLe = (ds) =>
     ds.map(
       (e) =>
@@ -104,10 +129,10 @@ export async function xuatWord(cacTrang) {
     if (c && Math.abs(c[0].rong - t.rong) < 3 && Math.abs(c[0].cao - t.cao) < 3) c.push(t);
     else phan.push([t]);
   }
-  const sections = phan.map((ts) => {
+  const sections = phan.map((ts, p) => {
     const { rong, cao } = ts[0];
     const le = timLe(ts);
-    const dinh = ts.map((t) => Math.min(t.cao * 0.4, ...t.chu.filter((c) => c.t.trim()).map((c) => c.y - 0.93 * c.co), ...t.ngang.filter((k) => k.x1 - k.x0 > 60).map((k) => k.y)));
+    const dinh = ts.map((t) => Math.min(t.cao * 0.4, ...(t.hinh || []).map((h) => h.y0), ...t.chu.filter((c) => c.t.trim()).map((c) => c.y - 0.93 * c.co), ...t.ngang.filter((k) => k.x1 - k.x0 > 60).map((k) => k.y)));
     const tren = Math.max(20, Math.min(...dinh));
     const day = Math.max(...ts.flatMap((t) => t.chu.map((c) => c.y + 0.25 * c.co)), 0);
     // chừa chỗ ở cuối trang, vì Word dàn chữ có thể dài hơn bản gốc một chút
@@ -142,6 +167,7 @@ export async function xuatWord(cacTrang) {
       } else if (khoi[0]) khoi[0].truoc = 0;
       khoi.forEach((k, j) => {
         if (k.loai === 'doan') con.push(doanVan(k));
+        else if (k.loai === 'hinh') con.push(...hinhWord(k));
         else {
           const kc = k.truoc;
           const truocLaBang = (j === 0 ? con.length > 0 : khoi[j - 1].loai === 'bang') || kc > 3;
@@ -157,6 +183,7 @@ export async function xuatWord(cacTrang) {
       properties: {
         page: {
           size: { width: dxa(ngang ? cao : rong), height: dxa(ngang ? rong : cao), orientation: ngang ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
+          pageNumbers: p === 0 && batDau > 1 ? { start: batDau } : undefined,
           margin: { top: dxa(tren), bottom: dxa(duoi), left: dxa(le.trai), right: dxa(rong - le.phai), header: dxa(Math.min(20, tren / 2)), footer: dxa(20) },
         },
       },
