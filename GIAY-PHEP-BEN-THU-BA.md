@@ -15,3 +15,5 @@ Mã trong `src/` và `scripts/` dùng giấy phép MIT (xem `LICENSE`). Các ph�
 `scripts/chuan-bi-tai-nguyen.mjs` có sửa bản LibreOffice khi chuẩn bị tài nguyên: bỏ phông và biểu tượng không dùng, hạ trần bộ nhớ, mở sẵn nhiều luồng hơn và tắt nhật ký. Mọi chỗ sửa đều nằm trong tệp đó.
 
 Danh sách từ `tu-ghep.txt` là dữ liệu đứng riêng. Ai cần tránh GPL thì thay bằng danh sách khác cùng dạng (mỗi dòng một cụm từ), không phải sửa mã.
+
+`test/mau/sach-mo.jpg` là trang sách dựng bằng máy, có dùng ảnh con mèo Chelsea (CC0, Stéfan van der Walt) lấy từ scikit-image.

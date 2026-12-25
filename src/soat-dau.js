@@ -39,6 +39,9 @@ const THANH = /[\u0300\u0301\u0303\u0309\u0323]/g;
 const boThanh = (s) => s.normalize('NFD').replace(THANH, '').normalize('NFC');
 const thanh = (s) => (s.normalize('NFD').match(THANH) || [''])[0];
 
+/** Có phải một âm tiết tiếng Việt có thật không. */
+export const laAmTiet = (td, s) => td.am.has(chuanThanh(s.toLowerCase()));
+
 /** Tách dấu câu hai đầu: "tra," -> ["", "tra", ","] */
 export function tachLoi(t) {
   const m = t.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/su);

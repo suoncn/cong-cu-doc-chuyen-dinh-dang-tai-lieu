@@ -61,6 +61,17 @@ const kq = await Promise.allSettled(
       },
     ],
     ['ban-scan.pdf', (f) => assert.match(chuWord(f).chu, /Căn cứ Bộ luật Lao động và tình hình sản xuất kinh doanh/)],
+    [
+      'sach-mo.jpg', // sách mở, cong, hơi tối, có hai ngón tay, có ảnh con mèo
+      (f) => {
+        const { chu } = chuWord(f);
+        assert.match(chu, /Chương 22\. Những ngày ở quê/);
+        assert.doesNotMatch(chu, /Chương 21/); // trang bên cạnh
+        assert.match(chu, /Họ mang theo sách/);
+        const la = chu.split(/\s+/).filter((t) => t && !/[\p{L}\p{N}]/u.test(t));
+        assert.ok(la.length <= 2, `ký hiệu rác: ${la.join(' ')}`);
+      },
+    ],
     ['anh-chup.jpg', (f) => assert.match(chuWord(f).chu, /hoàn thành quyết toán, bàn giao công việc/)],
   ].map(async ([ten, soat]) => {
     const p = await (await b.newContext()).newPage();

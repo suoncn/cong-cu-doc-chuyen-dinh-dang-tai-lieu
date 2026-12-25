@@ -97,23 +97,36 @@ function loc(m, W, H, r, ham) {
   };
   return chay(chay(m, true), false);
 }
+/** Làm mờ: trung bình trong ô vuông cạnh 2r+1, mép ảnh lặp lại điểm ngoài cùng. */
 export function mo(m, W, H, r) {
-  const chay = (vao, ngang) => {
-    const ra = new Float32Array(vao.length);
-    const [A, B] = ngang ? [H, W] : [W, H];
-    const [ba, bb] = ngang ? [W, 1] : [1, W];
-    for (let a = 0; a < A; a++) {
-      let t = 0;
-      const lay = (b) => vao[a * ba + Math.max(0, Math.min(B - 1, b)) * bb];
-      for (let b = -r; b <= r; b++) t += lay(b);
-      for (let b = 0; b < B; b++) {
-        ra[a * ba + b * bb] = t / (2 * r + 1);
-        t += lay(b + r + 1) - lay(b - r);
-      }
+  const n = 2 * r + 1;
+  const g = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const o = y * W;
+    const [dau, cuoi] = [m[o], m[o + W - 1]];
+    let t = dau * (r + 1);
+    for (let x = 1; x <= r; x++) t += x < W ? m[o + x] : cuoi;
+    for (let x = 0; x < W; x++) {
+      g[o + x] = t / n;
+      t += (x + r + 1 < W ? m[o + x + r + 1] : cuoi) - (x - r >= 0 ? m[o + x - r] : dau);
     }
-    return ra;
-  };
-  return chay(chay(m, true), false);
+  }
+  const ra = new Float32Array(W * H);
+  const t = new Float64Array(W);
+  for (let d = -r; d <= r; d++) {
+    const o = Math.max(0, Math.min(H - 1, d)) * W;
+    for (let x = 0; x < W; x++) t[x] += g[o + x];
+  }
+  for (let y = 0; y < H; y++) {
+    const o = y * W;
+    const them = Math.min(H - 1, y + r + 1) * W;
+    const bot = Math.max(0, y - r) * W;
+    for (let x = 0; x < W; x++) {
+      ra[o + x] = t[x] / n;
+      t[x] += g[them + x] - g[bot + x];
+    }
+  }
+  return ra;
 }
 function layNen(nen, w, h, cham) {
   // nội suy bản đồ nền, gọi cham(chỉ số điểm, độ sáng nền)
@@ -140,29 +153,6 @@ export function khuBong(x, w, h) {
   const ra = new Uint8Array(x.length);
   layNen(nenGiay(x, w, h), w, h, (i, n) => (ra[i] = Math.min(255, (x[i] * 255) / Math.max(40, n))));
   return ra;
-}
-
-/** Làm giấy trắng, chữ rõ mà vẫn giữ màu con dấu, chữ ký. Sửa thẳng trên canvas. */
-export function lamRo(c) {
-  const g = net(c);
-  const d = g.getImageData(0, 0, c.width, c.height);
-  const a = d.data;
-  const n = a.length >> 2;
-  const kenh = new Uint8Array(n);
-  const cong = new Uint8Array(1024);
-  // đường cong: kéo nền giấy gần trắng thành trắng hẳn, chữ đậm thêm
-  for (let i = 0; i < 1024; i++) {
-    const v = i / 1023;
-    cong[i] = 255 * Math.max(0, Math.min(1, (v - 0.12) / 0.78));
-  }
-  for (let k = 0; k < 3; k++) {
-    for (let i = 0; i < n; i++) kenh[i] = a[i * 4 + k];
-    layNen(nenGiay(kenh, c.width, c.height), c.width, c.height, (i, nen) => {
-      a[i * 4 + k] = cong[Math.min(1023, (kenh[i] * 1023) / Math.max(40, nen)) | 0];
-    });
-  }
-  g.putImageData(d, 0, 0);
-  return c;
 }
 
 /** Điểm tối hơn hẳn vùng xung quanh. Trả về 1 là mực. */

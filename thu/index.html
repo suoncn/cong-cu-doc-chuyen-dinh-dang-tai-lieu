@@ -14,7 +14,7 @@ document.querySelector('#tep').onchange = async (e) => {
   try {
     if (/\.docx?$/i.test(f.name)) luu(await CC.wordSangPdf(f, {}), ten + '.pdf');
     else if (/\.pdf$/i.test(f.name)) { const r = await CC.pdfSangWord(f); luu(r.tep ?? (await docTrangAnh(Array.from({ length: r.soTrang }, (_, i) => () => r.layTrang(i)))), ten + '.docx'); }
-    else luu(await docTrangAnh([async () => CC.catGiay(await CC.moAnh(f))]), ten + '.docx');
+    else luu(await docTrangAnh([async () => CC.donAnh(await CC.moAnh(f))]), ten + '.docx');
     nk(`Xong sau ${Math.round(performance.now() - t0)} ms`);
   } catch (x) { nk('Lỗi: ' + x.message + ' / ' + (x.cause?.message || '')); }
 };

@@ -1,15 +1,44 @@
-// Nhận bốn mép tờ giấy trong ảnh chụp rồi nắn thành hình chữ nhật.
-import { mo, net, sangXam, taoCanvas } from './anh.js';
+// Nhận bốn mép tờ giấy trong ảnh chụp.
+import { mo, net, taoCanvas } from './anh.js';
+import { timGay } from './gay-sach.js';
+import { chieu, maTran } from './hinh-hoc.js';
 
 /** Cạnh dài của ảnh thu nhỏ dùng để dò mép. */
 export const CO_DO = 320;
 
+const CO_GAY = 0.45;
+
 /**
- * Dò mép giấy trên ảnh xám nhỏ (cạnh dài khoảng 320 điểm).
+ * Dò trang giấy cần scan trên ảnh xám nhỏ (cạnh dài khoảng 320 điểm).
+ * Gặp sách mở hai trang thì chỉ lấy trang nằm giữa khung hình.
  * @returns {{goc: {x:number,y:number}[], diem: number} | null}
  *   goc theo thứ tự trên trái, trên phải, dưới phải, dưới trái, toạ độ 0..1; diem 0..1 là độ chắc chắn
  */
 export function timMep(xam, w, h) {
+  const khung = [{ x: 0, y: 0 }, { x: w - 1, y: 0 }, { x: w - 1, y: h - 1 }, { x: 0, y: h - 1 }];
+  const xet = (p) => {
+    const g = timGay(xam, w, h, p);
+    if (g.ro < CO_GAY) return null;
+    const m = maTran(p);
+    const lay = (dx) => [chieu(m, g.tren + dx, 0), chieu(m, g.duoi + dx, 1)];
+    const [a, b] = lay(0);
+    const x = a.x + ((b.x - a.x) * (h / 2 - a.y)) / (b.y - a.y);
+    const phai = x < w / 2; // trang cần lấy nằm bên phải gáy
+    const [c, d] = lay(phai ? g.sangPhai : g.sangTrai);
+    // pháp tuyến chỉ vào trong trang
+    const L = Math.hypot(d.x - c.x, d.y - c.y) * (phai ? 1 : -1);
+    const [A, B] = [(d.y - c.y) / L, (c.x - d.x) / L];
+    return { phai, a: A, b: B, r: A * c.x + B * c.y, gay: 1 };
+  };
+  const doc = (m) => m.goc.map((p) => ({ x: p.x * w, y: p.y * h }));
+  let gay = xet(khung);
+  let m = doMep(xam, w, h, gay);
+  if (!gay && m && (gay = xet(doc(m)))) m = doMep(xam, w, h, gay) || m;
+  if (m) m.gay = !!gay;
+  return m;
+}
+
+function doMep(xam, w, h, gay) {
   const m = mo(mo(xam, w, h, 1), w, h, 1);
   const n = w * h;
   const gx = new Float32Array(n);
@@ -87,6 +116,9 @@ export function timMep(xam, w, h) {
   phia[2].push({ a: -1, b: 0, r: -(w - 2), khung: 1 });
   phia[3].push({ a: 0, b: -1, r: -(h - 2), khung: 1 });
 
+  if (gay) phia[gay.phai ? 0 : 2] = [gay];
+  const ngoaiGay = (x, y) => gay && gay.a * x + gay.b * y < gay.r - 1; // nằm bên trang kia
+
   const giao = (p, q) => {
     const d = p.a * q.b - q.a * p.b;
     if (Math.abs(d) < 0.3) return null;
@@ -95,16 +127,25 @@ export function timMep(xam, w, h) {
   // Tỉ lệ cạnh có biên thật nằm bên dưới, đúng hướng.
   const nho = new Map();
   const bam = (p, q, k, khoa) => {
+    if (k.gay) return 0.9;
     if (k.khung) return 0.32;
     const s = `${khoa}:${p.x | 0},${p.y | 0},${q.x | 0},${q.y | 0}`;
     if (nho.has(s)) return nho.get(s);
     const L = Math.hypot(q.x - p.x, q.y - p.y);
     let co = 0;
+    let lech = 0; // trong giấy sáng hơn bên ngoài bao nhiêu; đường kẻ in trên giấy thì hai bên như nhau
+    let dem = 0;
     const N = Math.max(12, (L / 3) | 0);
     for (let j = 0; j < N; j++) {
       const f = 0.03 + (0.94 * j) / (N - 1);
       const x = p.x + (q.x - p.x) * f;
       const y = p.y + (q.y - p.y) * f;
+      const [tx, ty, nx, ny] = [Math.round(x + k.a * 6), Math.round(y + k.b * 6), Math.round(x - k.a * 6), Math.round(y - k.b * 6)];
+      if (tx >= 0 && ty >= 0 && tx < w && ty < h && nx >= 0 && ny >= 0 && nx < w && ny < h) {
+        const [a, b] = [m[ty * w + tx], m[ny * w + nx]];
+        lech += Math.max(-0.15, Math.min(0.15, (a - b) / Math.max(20, a, b)));
+        dem++;
+      }
       for (const o of [0, 1, -1, 2, -2]) {
         const X = Math.round(x + k.a * o);
         const Y = Math.round(y + k.b * o);
@@ -116,8 +157,9 @@ export function timMep(xam, w, h) {
         }
       }
     }
-    nho.set(s, co / N);
-    return co / N;
+    const v = (co / N) * (dem ? 0.55 + 0.45 * Math.max(0, Math.min(1, lech / dem / 0.06)) : 1);
+    nho.set(s, v);
+    return v;
   };
   const ung = [];
   const trong = (p) => p && p.x > -0.04 * w && p.x < 1.04 * w && p.y > -0.04 * h && p.y < 1.04 * h;
@@ -146,7 +188,7 @@ export function timMep(xam, w, h) {
   if (!ung.length) return null;
   // Chữ và bảng phải nằm trong tờ giấy: khung nào bỏ nhiều nét đậm ra ngoài thì bị trừ điểm.
   // Nhờ vậy không chọn nhầm khung bảng ở giữa trang.
-  const dam = bien.filter((i) => lon[i] > 0.45 * manh);
+  const dam = bien.filter((i) => lon[i] > 0.45 * manh && !ngoaiGay(i % w, (i / w) | 0));
   const buoc = Math.max(1, Math.floor(dam.length / 500));
   let tot = null;
   ung.sort((a, b) => b.diem - a.diem);
@@ -171,32 +213,6 @@ export function timMep(xam, w, h) {
   if (tot.tb < 0.35) return null;
   const kep = (v) => Math.max(0, Math.min(1, v));
   return { goc: tot.goc.map((p) => ({ x: kep(p.x / w), y: kep(p.y / h) })), diem: Math.min(1, tot.tb) };
-}
-
-/** Dò mép từ video, ảnh hoặc canvas. */
-export function timMepTuNguon(nguon, dem) {
-  const w0 = nguon.videoWidth || nguon.naturalWidth || nguon.width;
-  const h0 = nguon.videoHeight || nguon.naturalHeight || nguon.height;
-  if (!w0 || !h0) return null;
-  const k = CO_DO / Math.max(w0, h0);
-  const c = dem || taoCanvas(1, 1);
-  const [w, h] = [Math.round(w0 * k), Math.round(h0 * k)];
-  if (c.width !== w || c.height !== h) (c.width = w), (c.height = h);
-  const g = net(c);
-  g.imageSmoothingQuality = 'medium';
-  g.drawImage(nguon, 0, 0, w, h);
-  return timMep(sangXam(g.getImageData(0, 0, w, h).data), w, h);
-}
-
-/** Ma trận biến hình vuông đơn vị thành tứ giác p (4 điểm). */
-export function maTran(p) {
-  const [a, b, c, d] = p;
-  const dx1 = b.x - c.x, dx2 = d.x - c.x, dx3 = a.x - b.x + c.x - d.x;
-  const dy1 = b.y - c.y, dy2 = d.y - c.y, dy3 = a.y - b.y + c.y - d.y;
-  const m = dx1 * dy2 - dx2 * dy1;
-  const g = (dx3 * dy2 - dx2 * dy3) / m;
-  const h = (dx1 * dy3 - dx3 * dy1) / m;
-  return [b.x - a.x + g * b.x, d.x - a.x + h * d.x, a.x, b.y - a.y + g * b.y, d.y - a.y + h * d.y, a.y, g, h];
 }
 
 /** Tỉ lệ rộng/cao thật của tờ giấy, tính từ phối cảnh; gần khổ A4 thì lấy đúng A4. */
@@ -224,54 +240,6 @@ export function tiLeGiay(p, w, h) {
   return Math.max(0.2, Math.min(5, r));
 }
 
-/**
- * Cắt tờ giấy theo bốn góc và nắn phẳng.
- * @param {HTMLCanvasElement} c ảnh gốc
- * @param {{x:number,y:number}[]} goc toạ độ 0..1
- * @param {number} [toiDa] cạnh dài tối đa của ảnh ra
- */
-export function nanPhang(c, goc, toiDa = 3260) {
-  const [w, h] = [c.width, c.height];
-  const p = goc.map((e) => ({ x: e.x * w, y: e.y * h }));
-  const dai = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const r = tiLeGiay(p, w, h);
-  let H = Math.max(dai(p[0], p[3]), dai(p[1], p[2]), Math.max(dai(p[0], p[1]), dai(p[3], p[2])) / r);
-  let W = H * r;
-  const k = Math.min(1, toiDa / Math.max(W, H));
-  [W, H] = [Math.max(8, Math.round(W * k)), Math.max(8, Math.round(H * k))];
-  const vao = net(c).getImageData(0, 0, w, h).data;
-  const ra = taoCanvas(W, H);
-  const g = net(ra);
-  const anh = g.createImageData(W, H);
-  bienHinh(vao, w, h, anh.data, W, H, maTran(p));
-  g.putImageData(anh, 0, 0);
-  return ra;
-}
-
-export function bienHinh(s, w, h, d, W, H, m) {
-  const [a, b, c, e, f, g, k, l] = m;
-  for (let y = 0, o = 0; y < H; y++) {
-    const v = (y + 0.5) / H;
-    for (let x = 0; x < W; x++, o += 4) {
-      const u = (x + 0.5) / W;
-      const z = 1 / (k * u + l * v + 1);
-      const X = Math.max(0, Math.min(w - 1.001, (a * u + b * v + c) * z - 0.5));
-      const Y = Math.max(0, Math.min(h - 1.001, (e * u + f * v + g) * z - 0.5));
-      const x0 = X | 0;
-      const y0 = Y | 0;
-      const fx = X - x0;
-      const fy = Y - y0;
-      const i = (y0 * w + x0) * 4;
-      const j = i + w * 4;
-      const p = (1 - fx) * (1 - fy), q = fx * (1 - fy), r = (1 - fx) * fy, t = fx * fy;
-      d[o] = s[i] * p + s[i + 4] * q + s[j] * r + s[j + 4] * t;
-      d[o + 1] = s[i + 1] * p + s[i + 5] * q + s[j + 1] * r + s[j + 5] * t;
-      d[o + 2] = s[i + 2] * p + s[i + 6] * q + s[j + 2] * r + s[j + 6] * t;
-      d[o + 3] = 255;
-    }
-  }
-}
-
 /** Góc mặc định khi máy không nhận ra mép: lùi vào một chút để người dùng kéo. */
 export const GOC_MAC_DINH = [
   { x: 0.06, y: 0.05 },
@@ -287,18 +255,4 @@ export function xoay90(c) {
   g.rotate(Math.PI / 2);
   g.drawImage(c, 0, 0);
   return ra;
-}
-
-/**
- * Ảnh chụp giấy còn dính nền (mặt bàn): cắt và nắn phẳng tờ giấy.
- * Không chắc thì trả lại ảnh cũ, vì cắt nhầm tệ hơn để nguyên.
- */
-export function catGiay(c) {
-  const m = timMepTuNguon(c);
-  if (!m || m.diem < 0.87) return c;
-  const g = m.goc;
-  let dt = 0;
-  for (let i = 0; i < 4; i++) dt += g[i].x * g[(i + 1) % 4].y - g[(i + 1) % 4].x * g[i].y;
-  dt = Math.abs(dt) / 2;
-  return dt > 0.3 && dt < 0.97 ? nanPhang(c, g) : c;
 }

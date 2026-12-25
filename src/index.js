@@ -1,8 +1,9 @@
 export { datGoc, daTaiSan, dungLuong, LoiCongCu } from './tai-nguyen.js';
 export { napWordSangPdf, TEP_LIBREOFFICE, wordSangPdf } from './word-sang-pdf.js';
 export { anhSangPdf } from './anh-sang-pdf.js';
-export { lamRo, moAnh, sangJpeg } from './anh.js';
-export { catGiay, GOC_MAC_DINH, nanPhang, timMepTuNguon, xoay90 } from './nhan-mep.js';
+export { moAnh, sangJpeg } from './anh.js';
+export { GOC_MAC_DINH, xoay90 } from './nhan-mep.js';
+export { donAnh, timMepTuNguon, xuLyTrang } from './scan.js';
 
 // Các phần dưới kéo theo thư viện lớn, chỉ nạp khi dùng tới.
 export const pdfSangWord = async (...a) => (await import('./pdf-sang-word.js')).pdfSangWord(...a);

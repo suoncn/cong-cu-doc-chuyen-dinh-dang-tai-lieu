@@ -8,7 +8,8 @@ Bộ mã đọc và chuyển đổi giấy tờ, viết cho văn bản tiếng V
 | PDF → Word | `pdfSangWord` | đọc chữ và đường kẻ bằng pdf.js, tự dựng lại đoạn văn, bảng, quốc hiệu, chữ ký, số trang |
 | Ảnh → PDF | `anhSangPdf` | ghi thẳng ảnh vào trang A4 |
 | Ảnh hoặc PDF scan → Word | `docAnh`, `chuSangWord` | Tesseract đọc chữ, đánh dấu từ nên soát lại |
-| Scan bằng camera | `timMepTuNguon`, `nanPhang`, `lamRo` | tìm mép giấy, nắn phẳng, làm rõ chữ |
+| Scan bằng camera | `timMepTuNguon`, `xuLyTrang` | tìm mép giấy, bỏ trang sách bên cạnh, làm phẳng trang cong, xoá ngón tay và vật che ở mép, khử bóng, làm rõ chữ |
+| Dọn ảnh có sẵn | `donAnh` | như trên, nhưng ảnh đã sạch thì để nguyên |
 
 ## Chạy thử trên máy
 
@@ -30,10 +31,14 @@ Mở http://localhost:5199, chọn file, kết quả tải về ngay.
 |---|---|
 | Máy đọc sai dấu một từ mà không tô vàng | thêm cụm từ đúng vào `du-lieu/tu-bo-sung.txt`, mỗi dòng một cụm |
 | Tô vàng quá nhiều hoặc quá ít | ngưỡng `nguong` trong `src/soat-dau.js` |
-| Đọc sót chữ, lẫn vết bẩn thành chữ | `src/doc-chu.js` |
+| Đọc sót chữ | `src/doc-chu.js` |
+| Hình vẽ, tranh ảnh, vết bẩn bị đọc thành chữ | `src/loc-chu.js` |
 | PDF sang Word bị dính đoạn, tách đoạn, lệch bảng | `src/dung-trang.js` |
 | Sai phông, cỡ chữ, lề trong file Word | `src/xuat-word.js` |
 | Không nhận ra mép giấy | `src/nhan-mep.js` |
+| Dính trang sách bên cạnh | `src/gay-sach.js` (ngưỡng `CO_GAY` trong `src/nhan-mep.js`) |
+| Trang cong chưa phẳng, hoặc bị nắn méo | `src/lam-phang.js` |
+| Còn sót ngón tay, xoá nhầm nội dung, chữ mờ, nền bẩn | `src/lam-sach.js` |
 | Word sang PDF thiếu phông | `GIU_PHONG` trong `scripts/chuan-bi-tai-nguyen.mjs` |
 
 Sửa xong, chạy kiểm tra:
