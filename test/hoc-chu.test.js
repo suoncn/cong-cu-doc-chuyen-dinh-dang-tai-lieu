@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apDungHoc, dsDaHoc, hocChu, lamDay, quenChu, taoKho } from '../src/hoc-chu.js';
+import { apDungHoc, chonGop, dsDaHoc, gopKho, hocChu, lamDay, mauHopLe, quenChu, taoKho } from '../src/hoc-chu.js';
 import { dungTuDien, soatDau } from '../src/soat-dau.js';
 
 const td = dungTuDien({ am: 'toàn:9 thế:9 thể:9 giới:9 cán:9 bộ:9 suốt:9 cả:9 con:9 cá:9 nhà:9 ngày:9', cap: 'thế giới|cán bộ' });
@@ -66,4 +66,47 @@ test('xem và quên chữ đã học', () => {
   assert.deepEqual(dsDaHoc(kho).map((e) => [e.ocr, e.dung, e.lan]), [['thế', 'thể', 2]]);
   quenChu(kho, 'thế');
   assert.deepEqual(kho.tu, {});
+});
+
+/** Các mẩu được góp khi người dùng đổi chữ thứ i thành dung. */
+const gop = (s, i, dung) => {
+  const tu = cau(s);
+  tu[i] = { ...tu[i], goc: tu[i].t, t: dung, daSua: true };
+  return chonGop(tu, td).map((x) => x.join('|'));
+};
+
+test('góp cho mọi người: chỉ từng chữ kèm một chữ cạnh, bỏ tên riêng và số', () => {
+  assert.deepEqual(gop('vì toàn thế cán bộ', 2, 'thể').sort(), ['<toàn thế|thể', '>thế cán|thể'].sort());
+  assert.deepEqual(gop('ngày cbộ nhà', 1, 'bộ').sort(), ['<ngày cbộ|bộ', '=cbộ|bộ', '>cbộ nhà|bộ'].sort());
+  assert.deepEqual(gop('ông Hãng nhà', 1, 'Hằng'), []); // tên người
+  assert.deepEqual(gop('Hằng cbộ 1990', 1, 'bộ'), ['=cbộ|bộ']); // chữ cạnh là tên, là số thì không kèm
+  assert.deepEqual(gop('CÁN BÔ', 1, 'BỘ'), []);
+  assert.deepEqual(gop('ngày 0912345678 nhà', 1, '0912345679'), []);
+  assert.deepEqual(gop('gửi a.b@c nhà', 1, 'a.b@c.vn'), []);
+  // cả đoạn văn cũng chỉ ra những mẩu rời, không quá hai chữ
+  const tu = cau('toàn thế cán bộ suốt cả ngày').map((w) => ({ ...w, goc: w.t, daSua: true }));
+  for (const [k, d] of chonGop(tu, td)) assert.ok(k.split(' ').length <= 2 && !/\s/.test(d));
+  const da = tu.map((w) => ({ ...w, daHoc: true }));
+  assert.deepEqual(chonGop(da, td), []);
+});
+
+test('mẩu lạ gửi lên thì không nhận', () => {
+  for (const [k, d] of [['=x', 'y y'], ['=a b', 'c'], ['<a b c', 'd'], ['x', 'd'], ['=Hằng', 'hằng'], ['=x', '0912'], ['=123', 'ba'], ['=x', '<b>'], [1, 'a'], ['=' + 'a'.repeat(50), 'a']]) assert.equal(mauHopLe(k, d), false, `${k}|${d}`);
+});
+
+test('học chung: hai người là gợi ý, ba người thì tự sửa, chữ có thật chỉ gợi ý', () => {
+  const doc2 = (tu, s, rieng = taoKho()) => doc(gopKho(rieng, { tu }, td), s).tu;
+  assert.equal(doc2({ '=cbộ': { bộ: 1 } }, 'cán cbộ')[1].nghi, false);
+  const hai = doc2({ '<cán cbộ': { bộ: 2 } }, 'cán cbộ')[1];
+  assert.deepEqual([hai.t, hai.nghi, hai.goiY[0]], ['cbộ', true, 'bộ']);
+  assert.equal(doc2({ '<cán cbộ': { bộ: 3 } }, 'cán cbộ')[1].t, 'bộ');
+  const that = doc2({ '<toàn thế': { thể: 50 }, '=thế': { thể: 50 } }, 'toàn thế nhà thế')
+  assert.deepEqual(that.map((w) => [w.t, w.nghi]), [['toàn', false], ['thế', true], ['nhà', false], ['thế', false]]);
+  // mọi người không thống nhất thì bỏ qua; người này đã dạy khác thì theo người này
+  assert.equal(doc2({ '<cán cbộ': { bộ: 5, bố: 4 } }, 'cán cbộ')[1].nghi, false);
+  const rieng = taoKho();
+  sua(rieng, 'cán cbộ', 1, 'bò');
+  sua(rieng, 'cán cbộ', 1, 'bò');
+  assert.equal(doc2({ '<cán cbộ': { bộ: 9 } }, 'cán cbộ', rieng)[1].t, 'bò');
+  assert.equal(dsDaHoc(rieng).length, 1); // kho riêng không bị đổi
 });

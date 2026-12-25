@@ -134,3 +134,66 @@ export function dsDaHoc(kho) {
 export function quenChu(kho, ocr) {
   for (const k of Object.keys(kho.tu)) if (k === `=${ocr}` || (k[0] === '<' && k.endsWith(' ' + ocr)) || (k[0] === '>' && k.startsWith(`>${ocr} `))) delete kho.tu[k];
 }
+
+// ---------- Học chung giữa nhiều người ----------
+// Chỉ trao đổi từng mẩu [khoá, chữ đúng]: một chữ, kèm nhiều nhất một chữ đứng cạnh. Không có câu văn, tên riêng hay số liệu.
+const CHU_THUONG = /^\p{Ll}{1,12}$/u;
+const GAN_CHU = /^[^\s\p{Lu}<>=]{1,14}$/u; // chữ máy đọc sai có thể lẫn dấu câu hay một chữ số
+const khongHoa = (t) => tachLoi(t)[1] === tachLoi(t)[1].toLowerCase();
+const docSaiDuoc = (t) => GAN_CHU.test(t) && (t.match(/\d/g) || []).length < 2 && /\p{L}/u.test(t);
+
+/** Mẩu này có đúng dạng được phép trao đổi không. Phía nhận cũng phải kiểm lại bằng hàm này. */
+export function mauHopLe(khoa, dung) {
+  if (typeof khoa !== 'string' || typeof dung !== 'string' || khoa !== khoa.normalize('NFC') || !CHU_THUONG.test(dung)) return false;
+  const p = khoa.slice(1).split(' ');
+  if (khoa[0] === '=') return p.length === 1 && docSaiDuoc(p[0]);
+  if (khoa[0] === '<') return p.length === 2 && CHU_THUONG.test(p[0]) && docSaiDuoc(p[1]);
+  return khoa[0] === '>' && p.length === 2 && docSaiDuoc(p[0]) && CHU_THUONG.test(p[1]);
+}
+
+/**
+ * Chọn những điều vừa học được phép góp cho mọi người. Gọi trước hocChu, vì hocChu đánh dấu chữ đã học.
+ * Chữ viết hoa bị bỏ, vì có thể là tên người, tên cơ quan. Kết quả đã trộn, không còn theo thứ tự trong văn bản.
+ * @returns {[string, string][]}
+ */
+export function chonGop(tu, td) {
+  const ra = new Map();
+  tu.forEach((w, i) => {
+    if (!w.daSua || w.daHoc || !w.goc || !w.t || /\s/.test(w.t.trim()) || !khongHoa(w.t) || !khongHoa(w.goc)) return;
+    const [ocr, dung] = [loi(w.goc), loi(w.t)];
+    const canh = nguCanh(tu, i);
+    const gan = (d) => {
+      let k = i + d;
+      while (tu[k] && !tu[k].t) k += d;
+      return tu[k] && khongHoa(tu[k].t);
+    };
+    if (!gan(-1)) canh.truoc = '';
+    if (!gan(1)) canh.sau = '';
+    // Chữ có thật thì đúng sai tuỳ chỗ, đứng một mình không nói lên gì.
+    for (const k of [!laAmTiet(td, ocr) && `=${ocr}`, ...cacKhoa(ocr, canh)]) if (k && mauHopLe(k, dung)) ra.set(k + '\n' + dung, [k, dung]);
+  });
+  return [...ra.keys()].sort().map((k) => ra.get(k));
+}
+
+/**
+ * Ghép điều nhiều người cùng xác nhận vào kho riêng, trả về kho mới để đọc; kho riêng không đổi.
+ * Điều người này đã tự dạy luôn được ưu tiên. Chữ có thật thì ý kiến chung chỉ là gợi ý, không tự sửa.
+ * @param {{tu: Record<string, Record<string, number>>}} chung số người xác nhận từng chữ
+ */
+export function gopKho(rieng, chung, td) {
+  const tu = { ...rieng?.tu };
+  for (const [k, m] of Object.entries(chung?.tu || {})) {
+    const ds = Object.entries(m).filter(([d, n]) => n >= 2 && mauHopLe(k, d)).sort((a, b) => b[1] - a[1]);
+    if (!ds.length || (ds[1] && ds[0][1] < 3 * ds[1][1])) continue; // mọi người chưa thống nhất
+    const [dung, nguoi] = ds[0];
+    const ocr = k[0] === '<' ? k.slice(k.lastIndexOf(' ') + 1) : k.slice(1).split(' ')[0];
+    const that = laAmTiet(td, ocr);
+    if (that && k[0] === '=') continue;
+    // Hai người thì mới là gợi ý, từ ba người trở lên máy mới tự làm.
+    const n = that && dung !== ocr ? 1 : nguoi - 1;
+    const cu = tu[k];
+    if (!cu) tu[k] = { [dung]: [n, 0] };
+    else if (Object.keys(cu).length === 1 && cu[dung]) tu[k] = { [dung]: [cu[dung][0] + n, cu[dung][1]] };
+  }
+  return { v: 1, tu };
+}

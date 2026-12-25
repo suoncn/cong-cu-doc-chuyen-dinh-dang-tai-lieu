@@ -32,6 +32,7 @@ Mở http://localhost:5199, chọn file, kết quả tải về ngay.
 |---|---|
 | Máy đọc sai dấu một từ mà không tô vàng | thêm cụm từ đúng vào `du-lieu/tu-bo-sung.txt`, mỗi dòng một cụm |
 | Tự học quá vội hoặc quá chậm | `LAN_NGU_CANH`, `LAN_CHUNG` trong `src/hoc-chu.js` |
+| Học chung: thứ gì được góp, bao nhiêu người thì tin | `chonGop`, `mauHopLe`, `gopKho` trong `src/hoc-chu.js` |
 | Mép trang cắt vào chữ | `src/noi-mep.js` |
 | Tô vàng quá nhiều hoặc quá ít | ngưỡng `nguong` trong `src/soat-dau.js` |
 | Đọc sót chữ | `src/doc-chu.js` |

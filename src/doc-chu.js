@@ -2,7 +2,7 @@
 import { createWorker } from 'tesseract.js';
 import { mangLien } from './lam-phang.js';
 import { chonChu, ghepLuot } from './doi-chieu.js';
-import { apDungHoc, lamDay } from './hoc-chu.js';
+import { apDungHoc, gopKho, lamDay } from './hoc-chu.js';
 import { laChuThat, laVanBan } from './loc-chu.js';
 import { timHinh } from './tim-hinh.js';
 import { khuBong, net, sangJpeg, sangXam, tachMuc, taoCanvas, timKe, xoaKe } from './anh.js';
@@ -35,12 +35,12 @@ const RONG = 2300; // bề ngang đọc tốt nhất cho khổ A4
 /**
  * Đọc một trang ảnh.
  * @param {HTMLCanvasElement} c ảnh trang đã cắt phẳng
- * @param {{tienDo?: (phan: number) => void, rong?: number, cao?: number, tinHieu?: AbortSignal, kho?: any}} [tuyChon]
+ * @param {{tienDo?: (phan: number) => void, rong?: number, cao?: number, tinHieu?: AbortSignal, kho?: any, chung?: any}} [tuyChon]
  *   rong, cao: khổ trang tính bằng pt nếu biết; tinHieu: để dừng giữa chừng, khi đó báo lỗi có ma là 'huy';
- *   kho: những chữ đã học (xem hoc-chu.js)
+ *   kho: những chữ máy này đã học; chung: những chữ nhiều người cùng xác nhận (xem hoc-chu.js)
  * @returns {Promise<{rong:number, cao:number, tu:any[], ngang:any[], doc:any[], hinh:{x0,y0,x1,y1}[]}>} hinh: khung hình vẽ, tranh ảnh
  */
-export async function docAnh(c, { tienDo, rong, cao, tinHieu, kho } = {}) {
+export async function docAnh(c, { tienDo, rong, cao, tinHieu, kho, chung } = {}) {
   const xemHuy = () => {
     if (tinHieu?.aborted) throw new LoiCongCu('huy', 'Đã dừng đọc chữ.');
   };
@@ -157,6 +157,7 @@ export async function docAnh(c, { tienDo, rong, cao, tinHieu, kho } = {}) {
   // Hai lượt tách chữ khác nhau: "-" + "Lưu" và "-Lưu"
   tu.forEach((t, i) => i && tu[i - 1].dong === t.dong && tu[i - 1].t === '-' && /^-./.test(t.t) && (t.t = t.t.slice(1)));
   dauTron(tu, muc, w, h, s);
+  if (chung) kho = gopKho(kho, chung, td);
   soatDau(tu, kho ? lamDay(td, kho) : td);
   suaKieuCu(tu, td);
   // Hai lượt đọc khác nhau thì chữ của lượt kia là gợi ý đáng xem nhất.

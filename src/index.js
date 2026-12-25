@@ -2,7 +2,7 @@ export { datGoc, daTaiSan, dungLuong, LoiCongCu } from './tai-nguyen.js';
 export { napWordSangPdf, TEP_LIBREOFFICE, wordSangPdf } from './word-sang-pdf.js';
 export { anhSangPdf } from './anh-sang-pdf.js';
 export { moAnh, sangJpeg } from './anh.js';
-export { apDungHoc, dsDaHoc, hocChu, quenChu, taoKho } from './hoc-chu.js';
+export { apDungHoc, chonGop, dsDaHoc, gopKho, hocChu, quenChu, taoKho } from './hoc-chu.js';
 export { GOC_MAC_DINH, xoay90 } from './nhan-mep.js';
 export { napTuDien } from './soat-dau.js';
 export { donAnh, timMepTuNguon, timTrang, xuLyTrang } from './scan.js';
