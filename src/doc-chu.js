@@ -1,5 +1,6 @@
 // Đọc chữ trong ảnh trang giấy (Tesseract, dữ liệu tiếng Việt).
 import { createWorker } from 'tesseract.js';
+import { apDungHoc, lamDay } from './hoc-chu.js';
 import { laVanBan } from './loc-chu.js';
 import { phanVung, xetGiay } from './lam-sach.js';
 import { khuBong, net, sangXam, tachMuc, taoCanvas, timKe, xoaKe } from './anh.js';
@@ -27,11 +28,12 @@ const RONG = 2300; // bề ngang đọc tốt nhất cho khổ A4
 /**
  * Đọc một trang ảnh.
  * @param {HTMLCanvasElement} c ảnh trang đã cắt phẳng
- * @param {{tienDo?: (phan: number) => void, rong?: number, cao?: number, tinHieu?: AbortSignal}} [tuyChon]
- *   rong, cao: khổ trang tính bằng pt nếu biết; tinHieu: để dừng giữa chừng, khi đó báo lỗi có ma là 'huy'
+ * @param {{tienDo?: (phan: number) => void, rong?: number, cao?: number, tinHieu?: AbortSignal, kho?: any}} [tuyChon]
+ *   rong, cao: khổ trang tính bằng pt nếu biết; tinHieu: để dừng giữa chừng, khi đó báo lỗi có ma là 'huy';
+ *   kho: những chữ đã học (xem hoc-chu.js)
  * @returns {Promise<{rong:number, cao:number, tu:any[], ngang:any[], doc:any[]}>}
  */
-export async function docAnh(c, { tienDo, rong, cao, tinHieu } = {}) {
+export async function docAnh(c, { tienDo, rong, cao, tinHieu, kho } = {}) {
   const xemHuy = () => {
     if (tinHieu?.aborted) throw new LoiCongCu('huy', 'Đã dừng đọc chữ.');
   };
@@ -80,7 +82,7 @@ export async function docAnh(c, { tienDo, rong, cao, tinHieu } = {}) {
   rong ??= ngang ? 841.89 : 595.28;
   const s = rong / w;
   cao ??= h * s;
-  const tu = [];
+  let tu = [];
   const cacDong = (kq.blocks || []).flatMap((b) => b.paragraphs.flatMap((q) => q.lines));
   const cosDong = new Map(cacDong.map((l) => [l, coCum(l)]));
   const cacCum = [...new Set([...cosDong.values()].flatMap((m) => [...m.values()]))];
@@ -105,7 +107,8 @@ export async function docAnh(c, { tienDo, rong, cao, tinHieu } = {}) {
   }
   chuanCo(tu);
   danhDauDoan(tu);
-  soatDau(tu, td);
+  soatDau(tu, kho ? lamDay(td, kho) : td);
+  if (kho) tu = apDungHoc(kho, tu, td).tu;
   return { rong, cao, tu, ngang: ke.ngang.filter((e) => !laTranh((e.x0 + e.x1) / 2, e.y)).map((e) => ({ x0: e.x0 * s, x1: e.x1 * s, y: e.y * s })), doc: ke.doc.filter((e) => !laTranh(e.x, (e.y0 + e.y1) / 2)).map((e) => ({ x: e.x * s, y0: e.y0 * s, y1: e.y1 * s })) };
 }
 

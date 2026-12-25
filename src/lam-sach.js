@@ -1,6 +1,6 @@
 // Dọn trang đã nắn phẳng: phân biệt giấy với thứ không phải giấy (ngón tay, góc áo, mặt bàn, tranh ảnh),
 // khử bóng, khử nhiễu và làm rõ chữ. Chỉ dùng mảng số để chạy được trong luồng riêng.
-import { mo } from './anh.js';
+import { khuBong, mo, tachMuc, timKe } from './anh.js';
 import { mangLien } from './lam-phang.js';
 
 const O = 8; // cạnh ô vuông khi xét giấy
@@ -88,7 +88,7 @@ export function xetGiay(d, W, H) {
       hang[cuoi++] = j;
     }
   }
-  return { A, B, mau, sang, toi, giay, trong, do0, lam0, moc, am };
+  return { A, B, mau, sang, toi, giay, trong, do0, lam0, moc, am, lechMau, choPhep };
 }
 
 function lonNhat(v, A, B, r) {
@@ -106,9 +106,13 @@ function lonNhat(v, A, B, r) {
  * Gom các ô không phải giấy thành vùng, rồi chia hai loại:
  * dính mép trang mà không vuông vức là vật lạ (xoá), còn lại là tranh ảnh in trên trang (giữ).
  */
-export function phanVung(g) {
-  const { A, B, giay, trong, am, do0, lam0, sang, toi, moc } = g;
-  // bỏ các ô lẻ (chữ quá đậm, vết mực)
+export function phanVung(g, diemChu = []) {
+  const { A, B, giay, trong, am, do0, lam0, sang, toi, moc, lechMau, choPhep } = g;
+  const soChu = new Uint16Array(A * B); // số chữ đã nhận ra trong từng ô
+  for (const p of diemChu) {
+    const [a, b] = [Math.floor(p.x * A), Math.floor(p.y * B)];
+    if (a >= 0 && b >= 0 && a < A && b < B) soChu[b * A + a]++;
+  }
   const la = new Uint8Array(A * B);
   for (let i = 0; i < la.length; i++) la[i] = giay[i] ? 0 : 1;
   const nhan = new Int32Array(A * B);
@@ -138,11 +142,23 @@ export function phanVung(g) {
     // Vùng có chữ (nhiều ô vừa có nền sáng vừa có nét tối) thì không bao giờ xoá.
     let chu = 0;
     for (const j of o) if (!trong[j] && sang[j] > 0.35 * moc && toi[j] < 0.62 * sang[j]) chu++;
-    const coChu = chu > 0.12 * o.length && chu > 10;
+    // Chữ nằm hẳn bên trong vùng, không tính chữ sát viền ngón tay
+    let dong = 0;
+    for (const j of o) if (soChu[j] && [1, -1, A, -A].every((k) => la[j + k])) dong += soChu[j];
+    const cungMau = o.filter((j) => !trong[j] && lechMau(j) < choPhep).length;
+    const biBong = dong >= 4 && cungMau > 0.4 * o.length;
+    const coChu = biBong || (chu > 0.12 * o.length && chu > 10);
     const [bw, bh] = [x1 - x0 + 1, y1 - y0 + 1];
     const kin = o.length / (bw * bh);
     const dt = o.length / (A * B);
     const cham = [x0 <= 1, y0 <= 1, x1 >= A - 2, y1 >= B - 2];
+    if (cham.some(Boolean) && biBong) {
+      // Giấy bị bóng che: vẫn là giấy, để bước sau làm trắng. Ô khác màu trong vùng là mặt bàn liền kề.
+      for (const j of o)
+        if (soChu[j] || (!trong[j] && lechMau(j) < choPhep)) giay[j] = 1;
+        else vatLa[j] = 1;
+      continue;
+    }
     if (cham.some(Boolean)) {
       let da = 0;
       let ngoai = 0;
@@ -154,7 +170,7 @@ export function phanVung(g) {
       da /= o.length;
       const manh = (cham[0] || cham[2] ? bw < 0.07 * A : false) || (cham[1] || cham[3] ? bh < 0.06 * B : false);
       const vuong = kin > 0.88; // vuông vức: dễ là ảnh in tràn lề, chỉ xoá khi đúng màu da
-      const boXoa = manh || ngoai > 0.3 * o.length || (!coChu && (vuong ? da > 0.6 && dt < 0.12 : dt < 0.28));
+      const boXoa = (manh && !coChu) || ngoai > 0.3 * o.length || (!coChu && (vuong ? da > 0.6 && dt < 0.12 : dt < 0.28));
       if (boXoa) {
         for (const j of o) vatLa[j] = 1;
         if (!manh && ngoai < 0.3 * o.length && dt > 0.002) dtXoa += dt;
@@ -215,7 +231,7 @@ export function lamSach(d, W, H, { xoaVat = true, chu = null } = {}) {
     }
   const g = xetGiay(d, W, H);
   const { A, B } = g;
-  const v = phanVung(g);
+  const v = phanVung(g, chu?.diem);
   const nen = g.mau.map((m) => trai(m, g.giay, A, B));
   const n = W * H;
 
@@ -368,12 +384,17 @@ function donLe(d, W, H, chu) {
       if (v < 238) muc[y * w + x] = 1;
     }
   const cao = Math.max(3, chu.cao * w);
+  const toi = (x, y) => d[(Math.min(H - 1, y * k + 2) * W + Math.min(W - 1, x * k + 2)) * 4 + 1] < 238;
   for (const m of mangLien(muc, w, h)) {
+    // Nối liền vào phần trong (đường ngang của bảng) thì là nội dung.
+    let noiVao = 0;
+    for (const x of [m.x0 - 1, m.x1 + 1]) if (x > tr && x < ph) for (let y = m.y0; y <= m.y1; y++) noiVao += toi(x, y) && toi(x + (x < m.x0 ? 1 : -1), y);
+    if (noiVao) continue;
     const [bw, bh] = [m.x1 - m.x0 + 1, m.y1 - m.y0 + 1];
     const le = m.x1 <= tr + 1 || m.x0 >= ph - 1;
     const mepTren = m.y1 <= tren + 1 || m.y0 >= duoi - 1;
     const bien = m.x0 < 2 || m.y0 < 2 || m.x1 > w - 3 || m.y1 > h - 3;
-    if (!((le && bh > 2.2 * bw && bh > 1.2 * cao) || (mepTren && bw > 3 * bh && bw > 2 * cao) || (bien && (le || mepTren)))) continue;
+    if (!((le && bh > 4 * bw && bh > 4 * cao) || (mepTren && bw > 4 * bh && bw > 4 * cao) || (bien && (le || mepTren)))) continue;
     for (let y = Math.max(0, (m.y0 - 1) * k); y < Math.min(H, (m.y1 + 2) * k); y++) d.fill(255, (y * W + Math.max(0, (m.x0 - 1) * k)) * 4, (y * W + Math.min(W, (m.x1 + 2) * k)) * 4);
   }
 }
@@ -396,6 +417,9 @@ function timBien(d, W, H, chu) {
       x[i] = s / n;
     }
   const m = mo(x, w, h, 1);
+  // Đường kẻ ngang của bảng: đường dọc nào có nhiều đường ngang dừng tại đó là viền bảng, không phải mép giấy.
+  const { ngang } = timKe(tachMuc(khuBong(new Uint8Array(x), w, h), w, h, 8, 14), w, h, { daiNgang: w / 14 });
+  const vienBang = (X, phai) => ngang.filter((k) => Math.abs((phai ? k.x1 : k.x0) - X) < 7).length >= 3;
   const N = 70;
   const lech = (a, b) => Math.abs(a - b) / Math.max(20, a, b);
   const ra = [];
@@ -418,9 +442,12 @@ function timBien(d, W, H, chu) {
         }
         if (co > 0.62 * N && (!ung || co > ung.co)) ung = { co, tr, du };
       }
-      if (ung) tot = ung;
+      if (ung && !vienBang((ung.tr + ung.du) / 2, phai)) tot = ung;
     }
     if (!tot) continue;
+    // Còn dòng chữ nằm ngoài đường này thì nó là mép bóng đổ, không phải mép giấy.
+    const vuot = chu.diem.filter((q) => p * (q.x * w - (tot.tr + (tot.du - tot.tr) * q.y)) > 0).length;
+    if (vuot >= 2) continue;
     // bên ngoài có gì không
     let vet = 0;
     let n = 0;

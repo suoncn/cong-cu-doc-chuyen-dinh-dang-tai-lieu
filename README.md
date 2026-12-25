@@ -8,7 +8,8 @@ Bộ mã đọc và chuyển đổi giấy tờ, viết cho văn bản tiếng V
 | PDF → Word | `pdfSangWord` | đọc chữ và đường kẻ bằng pdf.js, tự dựng lại đoạn văn, bảng, quốc hiệu, chữ ký, số trang |
 | Ảnh → PDF | `anhSangPdf` | ghi thẳng ảnh vào trang A4 |
 | Ảnh hoặc PDF scan → Word | `docAnh`, `chuSangWord` | Tesseract đọc chữ, đánh dấu từ nên soát lại |
-| Scan bằng camera | `timMepTuNguon`, `xuLyTrang` | tìm mép giấy, bỏ trang sách bên cạnh, làm phẳng trang cong, xoá ngón tay và vật che ở mép, khử bóng, làm rõ chữ |
+| Scan bằng camera | `timMepTuNguon`, `timTrang`, `xuLyTrang` | tìm mép giấy, bỏ trang sách bên cạnh, làm phẳng trang cong, xoá ngón tay và vật che ở mép, khử bóng, làm rõ chữ |
+| Tự học chữ đã sửa | `hocChu`, `apDungHoc` | nhớ chữ người dùng xác nhận kèm chữ đứng trước, đứng sau; đủ lần thì tự sửa hoặc thôi hỏi |
 | Dọn ảnh có sẵn | `donAnh` | như trên, nhưng ảnh đã sạch thì để nguyên |
 
 ## Chạy thử trên máy
@@ -30,6 +31,8 @@ Mở http://localhost:5199, chọn file, kết quả tải về ngay.
 | Hiện tượng | Tệp cần xem |
 |---|---|
 | Máy đọc sai dấu một từ mà không tô vàng | thêm cụm từ đúng vào `du-lieu/tu-bo-sung.txt`, mỗi dòng một cụm |
+| Tự học quá vội hoặc quá chậm | `LAN_NGU_CANH`, `LAN_CHUNG` trong `src/hoc-chu.js` |
+| Mép trang cắt vào chữ | `src/noi-mep.js` |
 | Tô vàng quá nhiều hoặc quá ít | ngưỡng `nguong` trong `src/soat-dau.js` |
 | Đọc sót chữ | `src/doc-chu.js` |
 | Hình vẽ, tranh ảnh, vết bẩn bị đọc thành chữ | `src/loc-chu.js` |

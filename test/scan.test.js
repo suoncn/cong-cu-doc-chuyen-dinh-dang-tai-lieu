@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lamSach } from '../src/lam-sach.js';
 import { laVanBan } from '../src/loc-chu.js';
+import { noiMep } from '../src/noi-mep.js';
 import { timMep } from '../src/nhan-mep.js';
 import { dungTuDien } from '../src/soat-dau.js';
 import { xuLyMang } from '../src/xu-ly-trang.js';
@@ -87,6 +88,33 @@ test('chữ sát mép có nền ngả màu thì không bị xoá', () => {
   const truoc = dem(trangChu(W, H).d, W, 600, 100, 720, 1000);
   lamSach(d, W, H);
   assert.ok(dem(d, W, 600, 100, 720, 1000) > 0.8 * truoc);
+});
+
+test('bóng đổ mép sắc lên lề trái không làm mất chữ', () => {
+  const [W, H] = [1000, 1414];
+  const ve = (bong) => {
+    const { d, to } = trangChu(W, H);
+    to(30, 100, 4, 16, 30); // số "1" mảnh nằm ngoài lề
+    if (bong) for (let y = 0; y < H; y++) for (let x = 0; x < 170; x++) for (let k = 0; k < 3; k++) d[(y * W + x) * 4 + k] *= 0.45;
+    return d;
+  };
+  for (const bong of [false, true]) {
+    const r = xuLyMang(ve(bong), W, H, CA);
+    const k = r.W / W;
+    const con = dem(r.data, r.W, Math.round(85 * k), 0, Math.round(165 * k), r.H) / (k * k);
+    const goc = dem(trangChu(W, H).d, W, 85, 0, 165, H);
+    assert.ok(con > 0.8 * goc && con < 1.4 * goc, `còn ${Math.round(con)}/${goc}`);
+    if (!bong) assert.ok(dem(r.data, r.W, Math.round(26 * k), Math.round(95 * k), Math.round(40 * k), Math.round(122 * k)) > 20);
+  }
+});
+
+test('mép nhận nhầm cắt ngang các dòng chữ thì được nới ra', () => {
+  const [W, H] = [1000, 1414];
+  const { d } = trangChu(W, H);
+  const sai = [{ x: 0.2, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0.2, y: 1 }];
+  const g = noiMep(d, W, H, { goc: sai });
+  assert.ok(g[0].x < 0.085 && g[3].x < 0.085, `còn cắt ở ${g[0].x}`);
+  assert.deepEqual(noiMep(d, W, H, { goc: CA }), CA);
 });
 
 test('lọc dòng không phải văn bản', () => {

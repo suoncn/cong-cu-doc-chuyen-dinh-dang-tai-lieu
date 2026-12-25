@@ -2,7 +2,7 @@
 // tìm từng dòng, rồi tìm độ dời dọc d(x, y) sao cho mọi dòng thành thẳng ngang.
 import { khuBong, mo, tachMuc, timKe } from './anh.js';
 
-const KX = 11; // số hàm B-spline theo chiều ngang (8 khoảng)
+const KX = 17; // số hàm B-spline theo chiều ngang (14 khoảng, đủ mịn cho chỗ dốc sát gáy)
 const KY = 3; // 1, t, t² theo chiều dọc
 const K = KX * KY;
 
@@ -13,7 +13,7 @@ export function mangLien(muc, w, h) {
   const ra = [];
   for (let s = 0; s < muc.length; s++) {
     if (!muc[s] || nhan[s]) continue;
-    const m = { x0: w, x1: 0, y0: h, y1: 0, n: 0 };
+    const m = { x0: w, x1: 0, y0: h, y1: 0, n: 0, ma: ra.length + 1 };
     ra.push(m);
     let c = 0;
     chong[c++] = s;
@@ -34,6 +34,7 @@ export function mangLien(muc, w, h) {
         }
     }
   }
+  ra.nhan = nhan; // điểm thuộc mảng nào, đếm từ 1
   return ra;
 }
 
@@ -46,7 +47,8 @@ export function timDongChu(xam, w, h) {
   const muc = tachMuc(sach, w, h, 13, 20);
   const { mat } = timKe(muc, w, h);
   for (let i = 0; i < muc.length; i++) if (mat[i]) muc[i] = 0;
-  const m = mangLien(muc, w, h).filter((e) => e.y1 - e.y0 >= 5 && e.n >= 12 && e.y1 - e.y0 < 70);
+  const mang = mangLien(muc, w, h);
+  const m = mang.filter((e) => e.y1 - e.y0 >= 5 && e.n >= 12 && e.y1 - e.y0 < 70);
   if (m.length < 40) return { dong: [], cao: 0 };
   const caos = m.map((e) => e.y1 - e.y0 + 1).sort((a, b) => a - b);
   const cao = caos[Math.floor(caos.length * 0.5)];
@@ -79,6 +81,19 @@ export function timDongChu(xam, w, h) {
     for (let j = i; j >= 0; j = phai[j] >= 0 && trai[phai[j]] === j ? phai[j] : -1) d.push(chu[j]);
     doan.push(d);
   }
+  // Chữ dính nhau thành khối dài (hay gặp chỗ giấy dốc sát gáy): lấy chân chữ ở từng khúc chứ không lấy một điểm cho cả khối.
+  const chanChu = (e) => {
+    const so = Math.round((e.x1 - e.x0 + 1) / (0.9 * cao));
+    if (so < 2) return [{ x: (e.x0 + e.x1) / 2, y: e.y1 }];
+    const ra = [];
+    for (let i = 0; i < so; i++) {
+      const [a, b] = [e.x0 + Math.round((i * (e.x1 - e.x0 + 1)) / so), e.x0 + Math.round(((i + 1) * (e.x1 - e.x0 + 1)) / so)];
+      let y = e.y1;
+      tim: for (; y > e.y0; y--) for (let x = a; x < b; x++) if (mang.nhan[y * w + x] === e.ma) break tim;
+      ra.push({ x: (a + b - 1) / 2, y });
+    }
+    return ra;
+  };
   // Dòng hay đứt ở dấu phẩy, dấu ngoặc: nối đuôi đoạn này với đầu đoạn kia nếu chân chữ thẳng hàng.
   const chan = (ds) => ds.map((e) => e.y1).sort((x, y) => x - y)[(ds.length - 1) >> 1];
   doan.sort((x, y) => x[0].x0 - y[0].x0);
@@ -106,7 +121,7 @@ export function timDongChu(xam, w, h) {
     }
     dung.add(d);
     if (l.length < 5 || l[l.length - 1].x1 - l[0].x0 < 9 * cao) continue;
-    dong.push(l.map((e) => ({ x: (e.x0 + e.x1) / 2, y: e.y1 })));
+    dong.push(l.flatMap(chanChu));
   }
   return { dong, cao };
 }
@@ -131,6 +146,8 @@ function spline(x, ra) {
 export function timDoCong({ dong, cao }, w, h) {
   const tong = dong.reduce((s, d) => s + (d[d.length - 1].x - d[0].x), 0);
   if (dong.length < 4 || tong < 1.2 * w) return null;
+  // Trang ít chữ thì ít căn cứ: giữ đường cong trơn hơn, đừng uốn theo từng chữ.
+  const it = Math.max(1, Math.min(250, ((9 * w) / tong) ** 5));
   const q = [0, 0, 0, 0];
   const cot = dong.map((d) =>
     d.map((p) => {
@@ -182,7 +199,7 @@ export function timDoCong({ dong, cao }, w, h) {
     }
     // Giữ cho đường cong trơn, và phần thay đổi theo chiều dọc vừa phải.
     for (let j = 0; j < KY; j++) {
-      const muot = soDiem * [2e-4, 6e-4, 4e-3][j];
+      const muot = soDiem * it * [4e-6, 5e-5, 8e-4][j];
       for (let i = 1; i < KX - 1; i++)
         for (const [a, x] of [[-1, 1], [0, -2], [1, 1]]) for (const [b, y] of [[-1, 1], [0, -2], [1, 1]]) A[j * KX + i + a][j * KX + i + b] += muot * x * y;
       for (let i = 0; i < KX; i++) A[j * KX + i][j * KX + i] += soDiem * [1e-7, 2e-6, 2e-4][j];

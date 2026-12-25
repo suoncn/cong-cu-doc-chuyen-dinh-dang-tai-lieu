@@ -72,6 +72,13 @@ const kq = await Promise.allSettled(
         assert.ok(la.length <= 2, `ký hiệu rác: ${la.join(' ')}`);
       },
     ],
+    [
+      'bong-trai.jpg', // bóng điện thoại đổ lên lề trái: chữ đầu dòng phải còn đủ
+      (f) => {
+        const { chu } = chuWord(f);
+        for (const d of ['Chương 35', 'Nhiệm vụ của học sinh', 'Trong thư viện nhỏ', 'Người quản lý kiểm tra', 'thuốc men và rất nhiều']) assert.ok(chu.includes(d), `mất chữ: ${d}`);
+      },
+    ],
     ['anh-chup.jpg', (f) => assert.match(chuWord(f).chu, /hoàn thành quyết toán, bàn giao công việc/)],
   ].map(async ([ten, soat]) => {
     const p = await (await b.newContext()).newPage();

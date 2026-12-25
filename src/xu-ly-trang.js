@@ -39,18 +39,20 @@ export function xuLyMang(s, w, h, goc, { toiDa = 3000, xoaVat = true, chiKhiCong
     for (let i = 0; i < 4; i++) v = y - cong.d(u, v);
     return chieu(m, u, v);
   });
-  const kq = lamSach(anh, W, H, { xoaVat, chu: khungChu(chu, wn, trai) });
+  const kq = lamSach(anh, W, H, { xoaVat, chu: khungChu(chu, wn, hn, cong, trai) });
   return { data: anh, W, H, cong: cong ? cong.lech : 0, ...kq };
 }
 
 /** Phần trang có dòng chữ, theo bề ngang của trang đã phẳng. */
-function khungChu({ dong, cao }, w, trai) {
-  if (dong.length < 5) return null;
+function khungChu({ dong, cao }, w, h, cong, trai) {
+  if (dong.length < 3) return null;
   const f = trai ? trai.xuoi : (x) => x;
   const xep = (ds) => ds.sort((a, b) => a - b);
   const d = xep(dong.map((l) => l[0].x));
   const c = xep(dong.map((l) => l[l.length - 1].x));
-  return { trai: f(d[Math.floor(d.length * 0.04)] / w), phai: f(c[Math.floor(c.length * 0.97)] / w), cao: cao / w };
+  // Vị trí từng chữ trên trang đã phẳng: các bước dọn dẹp không được xoá những chỗ này.
+  const diem = dong.flatMap((l) => l.map((p) => ({ x: f(p.x / w), y: (p.y - 0.4 * cao) / h + (cong ? cong.d(p.x / w, p.y / h) : 0) })));
+  return { diem, trai: f(d[Math.floor(d.length * 0.04)] / w), phai: f(c[Math.floor(c.length * 0.97)] / w), cao: cao / w };
 }
 
 /** Ảnh xám cỡ nhỏ của trang đã nắn theo ma trận m. */

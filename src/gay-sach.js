@@ -81,7 +81,7 @@ export function timGay(xam, w, h, p) {
       for (let d = 1; d <= R; d++) if (i + d * phia >= 0 && i + d * phia < U) cao = Math.max(cao, nen[o + d * phia]);
       const moc = nen[o] + 0.3 * (cao - nen[o]);
       let d = 0;
-      while (d < R && i + d * phia > 0 && i + d * phia < U - 1 && nen[o + d * phia] < moc) d++;
+      while (d < R && muc[o + d * phia] < 0.12 && i + d * phia > 0 && i + d * phia < U - 1 && nen[o + d * phia] < moc) d++;
       ds.push(d);
     }
     ds.sort((x, y) => x - y);

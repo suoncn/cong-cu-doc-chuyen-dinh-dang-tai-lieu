@@ -60,6 +60,17 @@ export async function timMepTuNguon(nguon, dem) {
 }
 
 /**
+ * Tìm trang giấy trên ảnh đã chụp: như timMepTuNguon, rồi soát lại trên ảnh lớn để mép không cắt vào chữ.
+ * Chậm hơn nên chỉ dùng lúc chụp, không dùng cho từng khung hình camera.
+ */
+export async function timTrang(c) {
+  const m = await timMepTuNguon(c);
+  if (!m) return null;
+  const d = net(c).getImageData(0, 0, c.width, c.height).data;
+  return { ...m, goc: await lam('noiMep', [d, c.width, c.height, { goc: m.goc }], [d.buffer]) };
+}
+
+/**
  * Cắt trang theo bốn góc, làm phẳng chỗ cong, xoá vật lạ ở mép, khử bóng khử nhiễu và làm rõ chữ.
  * @param {HTMLCanvasElement} c ảnh chụp
  * @param {{x:number,y:number}[]} goc bốn góc, toạ độ 0..1
@@ -82,7 +93,7 @@ const CA_KHUNG = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }
  * không thì trả lại nguyên vẹn, vì cắt nhầm tệ hơn để nguyên.
  */
 export async function donAnh(c) {
-  const m = await timMepTuNguon(c);
+  const m = await timTrang(c);
   if (m && (m.diem >= 0.87 || (m.gay && m.diem >= 0.55))) {
     const g = m.goc;
     let dt = 0;

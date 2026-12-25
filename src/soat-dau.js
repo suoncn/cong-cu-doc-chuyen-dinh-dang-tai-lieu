@@ -15,7 +15,7 @@ export async function napTuDien() {
 }
 
 /** "hoà" và "hòa", "thuý" và "thúy" là một: đưa về kiểu bỏ dấu ở chữ trước. */
-const chuanThanh = (s) => s.normalize('NFD').replace(/(^|[^q])([ou])([aey])([\u0300\u0301\u0303\u0309\u0323])$/u, (m, a, b, c, d) => (b + c === 'oa' || b + c === 'oe' || b + c === 'uy' ? a + b + d + c : m)).normalize('NFC');
+export const chuanThanh = (s) => s.normalize('NFD').replace(/(^|[^q])([ou])([aey])([\u0300\u0301\u0303\u0309\u0323])$/u, (m, a, b, c, d) => (b + c === 'oa' || b + c === 'oe' || b + c === 'uy' ? a + b + d + c : m)).normalize('NFC');
 
 /** @param {{am: string, cap: string}} d */
 export function dungTuDien(d) {
