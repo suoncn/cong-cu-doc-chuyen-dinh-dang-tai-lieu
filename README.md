@@ -54,9 +54,15 @@ Lệnh giữa chỉ cần chạy một lần.
 
 ## Ra bản mới để web dùng
 
-1. Tăng `version` trong `package.json`, đẩy lên GitHub.
-2. Tạo tag mới, ví dụ `v1.0.1`.
-3. Trong kho web `phang`, sửa số bản ở dòng `cong-cu-doc-chuyen-dinh-dang-tai-lieu` của `package.json`, chạy `npm install`, rồi đẩy lên. Cloudflare tự dựng lại trang.
+Web `phang` trỏ vào đúng một commit của kho này, nên sửa ở đây chưa làm web thay đổi ngay.
+
+1. Sửa xong, chạy `npm test`, tăng `version` trong `package.json` rồi đẩy lên nhánh `main`.
+2. Mở danh sách commit trên GitHub, chép mã đầy đủ (40 ký tự) của commit mới nhất.
+3. Trong kho web `phang`, chạy lệnh dưới đây rồi đẩy lên cả `package.json` và `package-lock.json`. Cloudflare tự dựng lại trang.
+
+```bash
+npm install https://codeload.github.com/suoncn/cong-cu-doc-chuyen-dinh-dang-tai-lieu/tar.gz/<mã commit>
+```
 
 ## Dùng trong web khác
 
